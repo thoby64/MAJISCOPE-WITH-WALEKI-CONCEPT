@@ -129,10 +129,10 @@ export default function LoginPage() {
       ))}
 
       {/* Dark Overlay with gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#061c22]/85 via-[#102b35]/75 to-[#071c26]/85" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#061c22]/[0.62] via-[#102b35]/[0.62] to-[#071c26]/[0.62]" />
       
       {/* Animated gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[#063a3d]/45 via-transparent to-[#153b45]/30" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#063a3d]/[0.27] via-transparent to-[#153b45]/[0.27]" />
 
       {/* Subtle animated particles/dots */}
       <div className="absolute inset-0 overflow-hidden">
