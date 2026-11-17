@@ -36,9 +36,11 @@ export function BrandWordmark({
 }: BrandWordmarkProps) {
   const waveGradientId = useId()
   const scopeTone = theme === "dark" ? "text-white" : "text-[#18313c]"
+  // Paint the glyphs directly: transparent background-clipped text can render
+  // with a thinner weight in browsers, then change appearance on selection.
   const majiTone = theme === "dark"
-    ? "bg-gradient-to-r from-[#45b8ad] via-[#70cbc3] to-[#8abfce] bg-clip-text text-transparent drop-shadow-[0_1px_4px_rgba(69,184,173,0.14)]"
-    : "bg-gradient-to-r from-[#087e83] via-[#258b8e] to-[#326f83] bg-clip-text text-transparent"
+    ? "text-[#70cbc3]"
+    : "text-[#087e83]"
 
   return (
     <span
@@ -55,10 +57,10 @@ export function BrandWordmark({
           wordClassName
         )}
       >
-        <span className={majiTone}>
+        <span className={cn("font-black", majiTone)}>
           Maji
         </span>
-        <span className={scopeTone}>
+        <span className={cn("font-black", scopeTone)}>
           Scope
         </span>
       </span>
