@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useAuthStore } from "@/store/auth-store"
-import { useDataStore } from "@/store/data-store"
+import { EMPTY_MAP_OVERVIEW, useDataStore } from "@/store/data-store"
+import { RankedCountBars } from "@/components/shared/ranked-count-bars"
 import { PageHeader } from "@/components/shared/page-header"
 import { formatTanzaniaMonthLabel } from "@/lib/date-time"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -77,7 +78,8 @@ function passesDateFilter(dateValue: string | undefined, filter: DateFilter) {
 
 export default function AnalyticsPage() {
   const { currentUser } = useAuthStore()
-  const { utilities, dmas, reports, fetchReportsForMap } = useDataStore()
+  const { utilities, dmas, mapOverviewReports, mapOverviewOwner, fetchReportsForMap } = useDataStore()
+  const reports = mapOverviewOwner === currentUser?.id ? mapOverviewReports : EMPTY_MAP_OVERVIEW
 
   const [loading, setLoading] = useState(true)
   const [dateFilter, setDateFilter] = useState<DateFilter>("all")
@@ -354,48 +356,7 @@ export default function AnalyticsPage() {
             <CardTitle className="text-base">Leakage by Type</CardTitle>
           </CardHeader>
           <CardContent>
-            {leakageTypeChartData.length ? (
-              <div className="grid gap-4">
-                <ResponsiveContainer width="100%" height={260}>
-                  <PieChart>
-                    <Pie
-                      data={leakageTypeChartData}
-                      dataKey="count"
-                      nameKey="name"
-                      innerRadius={58}
-                      outerRadius={92}
-                      paddingAngle={2}
-                      stroke="transparent"
-                    >
-                      {leakageTypeChartData.map((row) => (
-                        <Cell key={row.type} fill={row.fill} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value: number, _name, props) => [
-                        `${value.toLocaleString()} (${props.payload.percentage}%)`,
-                        props.payload.name,
-                      ]}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="grid gap-2 text-sm">
-                  {leakageTypeChartData.map((row) => (
-                    <div key={row.type} className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: row.fill }} />
-                        <span className="truncate text-slate-700 dark:text-white">{row.name}</span>
-                      </span>
-                      <span className="font-semibold text-slate-900 dark:text-white">{row.percentage}%</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
-                No leakage type data available yet.
-              </div>
-            )}
+            <RankedCountBars rows={leakageTypeChartData} />
           </CardContent>
         </Card>
 

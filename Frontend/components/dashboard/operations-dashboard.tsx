@@ -1,6 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
+import { formatElapsedWait, formatTanzaniaDateTime } from "@/lib/date-time"
+import { PriorityBadge } from "@/components/shared/status-badge"
 import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
@@ -10,9 +13,13 @@ import {
   FileText,
   Loader2,
 } from "lucide-react"
+import { UtilityOversight } from "@/components/dashboard/utility-oversight"
+import { REPORT_QUEUE_LABELS } from "@/lib/report-workflow"
+import { PageHeader } from "@/components/shared/page-header"
+import { RankedCountBars } from "@/components/shared/ranked-count-bars"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 import { useAuthStore } from "@/store/auth-store"
-import { useDataStore } from "@/store/data-store"
+import { EMPTY_MAP_OVERVIEW, useDataStore } from "@/store/data-store"
 import { getUtilityInfrastructureAsset } from "@/store/data-store"
 import { OperationsMap } from "@/components/maps/operations-map"
 import type {
@@ -36,22 +43,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { apiClient } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 import { PALETTE } from "@/lib/palette"
 import {
   computeLeakKpis,
   computeLeakageTypeDistribution,
   hasUsableCoordinates,
-  type LeakageTypeDistributionRow,
 } from "@/lib/report-metrics"
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -214,10 +218,14 @@ function ComparisonBarChartCard({
   title,
   subtitle,
   rows,
+  reportsHref,
+  resolvedHref,
 }: {
   title: string
   subtitle: string
   rows: ComparisonBarRow[]
+  reportsHref: string
+  resolvedHref: string
 }) {
   const [allOpen, setAllOpen] = useState(false)
   const dashboardRowLimit = 3
@@ -271,6 +279,10 @@ function ComparisonBarChartCard({
             </div>
           )}
         </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border px-4 py-2 text-sm">
+          <Link href={reportsHref} className="rounded font-medium text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">View reported</Link>
+          <Link href={resolvedHref} className="rounded font-medium text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">View resolved</Link>
+        </div>
       </div>
 
       <Dialog open={allOpen} onOpenChange={setAllOpen}>
@@ -304,66 +316,6 @@ function ComparisonBarChartCard({
   )
 }
 
-function LeakageTypeDonutCard({ rows }: { rows: LeakageTypeDistributionRow[] }) {
-  const total = rows.reduce((sum, row) => sum + row.count, 0)
-  const cardMinHeight = Math.max(270, Math.min(480, 215 + rows.length * 24))
-
-  return (
-    <div style={{ minHeight: cardMinHeight }} className="flex h-auto flex-col overflow-hidden rounded-[22px] border border-[#afbec9] bg-[#cbd6de] shadow-[0_14px_34px_-30px_rgba(20,42,60,0.5)] dark:border-[#2b3b4a] dark:bg-[#17222e]">
-      <div className="border-b border-[#d4dde4] px-4 py-3 dark:border-[#2a3948]">
-        <p className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d3040] dark:text-[#e5edf3]">Leakage by type</p>
-        <p className="mt-1 text-[11px] text-[#6c7e8f] dark:text-[#9cabb9]">Reported leakage type</p>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-2 px-2 py-2.5">
-        {total ? (
-          <>
-            <div className="h-[108px] shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={rows}
-                    dataKey="count"
-                    nameKey="name"
-                    innerRadius={30}
-                    outerRadius={48}
-                    paddingAngle={2}
-                    stroke="transparent"
-                  >
-                    {rows.map((row) => (
-                      <Cell key={row.type} fill={row.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value: number, _name, props) => [
-                      `${value.toLocaleString()} (${props.payload.percentage}%)`,
-                      props.payload.name,
-                    ]}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="grid shrink-0 gap-1.5 px-1 pb-0.5 text-[11px]">
-              {rows.map((row) => (
-                <div key={row.type} className="flex items-center justify-between gap-2 text-[#637689] dark:text-[#aab7c3]">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: row.fill }} />
-                    <span className="truncate text-slate-700 dark:text-white">{row.name}</span>
-                  </span>
-                  <span className="font-semibold text-slate-800 dark:text-white">{row.percentage}%</span>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">
-            No leakage type data available yet.
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
 
 export function OperationsDashboard() {
   const router = useRouter()
@@ -372,15 +324,16 @@ export function OperationsDashboard() {
   const {
     utilities,
     dmas,
-    reports,
-    reportsListTotal,
-    initialized,
+    mapOverviewReports,
+    mapOverviewOwner,
     fetchUtilities,
     fetchDMAs,
     fetchReportsForMap,
   } = useDataStore()
+  const reports = mapOverviewOwner === currentUser?.id ? mapOverviewReports : EMPTY_MAP_OVERVIEW
 
   const [loading, setLoading] = useState(true)
+  const [routingTotal, setRoutingTotal] = useState<number | null>(null)
   const [selectedUtilityId, setSelectedUtilityId] = useState("all")
   const [selectedDMAId, setSelectedDMAId] = useState("all")
   const [basemap, setBasemap] = useState<"street" | "satellite">("street")
@@ -535,6 +488,23 @@ export function OperationsDashboard() {
     })
   }, [effectiveUtilityId, scopedReports, selectedDMAId])
 
+  const attention = useMemo(() => {
+    const priority = { critical: 3, high: 2, medium: 1, low: 0 }
+    return filteredReports
+      .filter((report) => report.dmaId && !report.teamId && report.status === "new")
+      .sort((a, b) => (priority[b.priority] ?? 0) - (priority[a.priority] ?? 0) || a.createdAt.localeCompare(b.createdAt))
+  }, [filteredReports])
+  useEffect(() => {
+    if (!isAdmin) return
+    let cancelled = false
+    void apiClient.get<{ total: number }>("/reports?needs_routing=true&limit=1").then((response) => {
+      if (!cancelled && response.success && response.data) setRoutingTotal(response.data.total)
+    })
+    return () => { cancelled = true }
+  }, [currentUser?.id, isAdmin])
+
+  const routingCount = routingTotal?.toLocaleString()
+
   const mapReports = useMemo(
     () => filteredReports.filter(hasUsableCoordinates),
     [filteredReports]
@@ -631,6 +601,13 @@ export function OperationsDashboard() {
 
     return []
   }, [currentDMA?.name, dashboardLevel, filteredReports, isAdmin, isDMA, isUtility, selectedUtilityId, visibleDMAs, visibleUtilities])
+
+  const comparisonScope = new URLSearchParams()
+  if (effectiveUtilityId) comparisonScope.set("utility", effectiveUtilityId)
+  if (selectedDMAId !== "all") comparisonScope.set("dma", selectedDMAId)
+  const reportedHref = `/dashboard/reports${comparisonScope.size ? `?${comparisonScope}` : ""}`
+  comparisonScope.set("view", "resolved")
+  const resolvedHref = `/dashboard/reports?${comparisonScope}`
 
   const comparisonSubtitle =
     dashboardLevel === "national"
@@ -862,27 +839,7 @@ export function OperationsDashboard() {
     return null
   }, [activeDMA, activeUtility, aggregateMarkers, displayedMapReports])
 
-  // Refetch reports when admin changes filters. Keep refreshes quiet once data is already on screen.
-  useEffect(() => {
-    if (!isAdmin) return
-
-    const filters = {
-      utilityId: selectedUtilityId === "all" ? undefined : selectedUtilityId,
-      dmaId: selectedDMAId === "all" ? undefined : selectedDMAId,
-    }
-
-    void fetchReportsForMap(
-      Object.values(filters).some((v) => v !== undefined) ? (filters as any) : undefined
-    )
-  }, [fetchReportsForMap, initialized, isAdmin, selectedDMAId, selectedUtilityId])
-
   const scopeTitle = activeDMA?.name || activeUtility?.name || (isAdmin ? "National network" : "Operations network")
-  const orgLabel =
-    activeUtility?.name ||
-    (isAdmin ? "All utilities and DMAs" : currentUser?.name || "Operations view")
-
-  const allMapReportsLoaded = reportsListTotal === null || reports.length >= reportsListTotal
-
   const mapFitKey = useMemo(
     () =>
       [
@@ -903,7 +860,7 @@ export function OperationsDashboard() {
 
   useEffect(() => {
     setTopbarTitle({
-      title: "Dashboard",
+      title: "Network overview",
     })
 
     return () => setTopbarTitle(null)
@@ -922,12 +879,87 @@ export function OperationsDashboard() {
 
   return (
     <div className="dashboard-command-center min-h-[calc(100dvh-11rem)] overflow-visible">
-      <header className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end xl:mb-4">
-        <div>
-          <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.05em] text-[#172b3a] dark:text-[#edf3f7] sm:text-[2rem]">Network overview</h1>
-          <p className="mt-1 text-[13px] text-[#627587] dark:text-[#a0afbd]">Reports, network coverage, and response status in one operational view.</p>
-        </div>
-      </header>
+      <div className="mb-4">
+        <PageHeader title="Network overview" description="Reports, network coverage, and response status in one operational view." />
+      </div>
+
+      <div className={cn("mb-4 grid gap-3", isAdmin && "md:grid-cols-2")}>
+        <section aria-label="Geographic scope" className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-2.5 py-1.5 text-card-foreground">
+          <h2 className="shrink-0 text-xs font-semibold">Geographic scope</h2>
+          <div className="grid min-w-[11rem] flex-1 grid-cols-2 gap-1.5">
+            <Select
+              value={selectedUtilityId}
+              onValueChange={setSelectedUtilityId}
+              disabled={!isAdmin || !visibleUtilities.length}
+            >
+              <SelectTrigger aria-label="Utility" className="h-8 min-w-0 bg-background px-2 text-xs">
+                <SelectValue placeholder="Utility / Region" />
+              </SelectTrigger>
+              <SelectContent className="z-[5000]">
+                {isAdmin ? <SelectItem value="all">All utilities</SelectItem> : null}
+                {visibleUtilities.map((utility) => (
+                  <SelectItem key={utility.id} value={utility.id}>
+                    {utility.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={selectedDMAId}
+              onValueChange={setSelectedDMAId}
+              disabled={isDMA || (isAdmin && selectedUtilityId === "all") || !visibleDMAs.length}
+            >
+              <SelectTrigger aria-label="DMA" className="h-8 min-w-0 bg-background px-2 text-xs">
+                <SelectValue placeholder="DMA / District" />
+              </SelectTrigger>
+              <SelectContent className="z-[5000]">
+                {!isDMA ? <SelectItem value="all">All DMAs</SelectItem> : null}
+                {visibleDMAs.map((dma) => (
+                  <SelectItem key={dma.id} value={dma.id}>
+                    {dma.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </section>
+        {isAdmin && (
+          <section aria-labelledby="routing-oversight-title" className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border bg-card px-2.5 py-1.5 text-card-foreground">
+            <div>
+              <h2 id="routing-oversight-title" className="text-xs font-semibold">Routing oversight</h2>
+              <p className="text-xs leading-tight text-muted-foreground">{routingCount == null ? "Nationwide queue" : `${routingCount} awaiting routing nationwide`}</p>
+            </div>
+            <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-xs">
+              <Link href="/dashboard/location-routing">Open queue</Link>
+            </Button>
+          </section>
+        )}
+      </div>
+
+      {isUtility && <UtilityOversight key={currentUser?.id} />}
+
+      {isDMA && (
+        <section aria-label="Reports needing attention" className="mb-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+          <h2 className="text-lg font-semibold">{REPORT_QUEUE_LABELS.teamAssignment}</h2>
+          {attention.length ? (
+            <ul className="mt-2 divide-y">
+              {attention.slice(0, 5).map((report) => (
+                <li key={report.id}>
+                  <Link href={`/dashboard/reports/${report.id}`} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded px-2 py-2 hover:bg-muted focus-visible:outline focus-visible:outline-2">
+                    <span className="min-w-0">
+                      <span className="block break-words text-sm font-medium">{report.address || report.districtName || report.trackingId}</span>
+                      <span className="text-xs text-muted-foreground" title={formatTanzaniaDateTime(report.createdAt)}>Waiting {formatElapsedWait(report.createdAt)?.toLowerCase() ?? "time unavailable"}</span>
+                    </span>
+                    <PriorityBadge priority={report.priority} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-sm text-muted-foreground">No reports are awaiting a team in this DMA.</p>}
+          {attention.length > 0 && <Link href="/dashboard/reports?view=needs-assignment" className="mt-2 inline-block rounded text-sm font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2">View all {attention.length} awaiting assignment</Link>}
+        </section>
+      )}
 
       <section className="dashboard-kpi-strip mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:mb-2">
         <SummaryMetricCard label="Total Reports" value={kpis.total} icon={FileText} tone="slate" />
@@ -952,8 +984,8 @@ export function OperationsDashboard() {
               regionName: report.regionName,
               districtName: report.districtName,
               address: report.address,
-              reporterName: report.reporterName,
             }))}
+            markerScope={dashboardLevel === "detail" ? { utilityId: effectiveUtilityId, dmaId: selectedDMAId === "all" ? undefined : selectedDMAId } : undefined}
             aggregateMarkers={aggregateMarkers}
             boundaryOverlays={boundaryOverlays}
             center={mapCenter}
@@ -976,63 +1008,28 @@ export function OperationsDashboard() {
             onReportSelect={(reportId) => router.push(`/dashboard/reports/${reportId}`)}
           />
           <div className="pointer-events-none absolute bottom-4 left-4 z-[450] flex max-w-[calc(100%-2rem)] flex-wrap gap-x-3 gap-y-1.5 rounded-2xl border border-white/25 bg-[#cbd6de]/95 px-3 py-2 text-[10px] font-medium text-[#40586a] shadow-[0_14px_32px_-22px_rgba(16,38,56,0.55)] backdrop-blur-md dark:border-white/10 dark:bg-[#111d29]/90 dark:text-[#c2d0db]">
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-red-600" />Open / rejected</span>
-            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-600" />Pending</span>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-red-600" />Open</span>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-violet-600" />Returned for rework</span>
+            <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-600" />Awaiting approval</span>
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-600" />Resolved</span>
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-cyan-600" />Pipe network</span>
           </div>
         </section>
 
         <aside className="order-2 grid h-auto min-h-0 content-start gap-3">
-          <section className="rounded-[22px] border border-[#afbec9] bg-[#c6d1d9] p-3 shadow-[0_12px_30px_-28px_rgba(20,42,60,0.5)] dark:border-[#2b3b4a] dark:bg-[#131e2a]">
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between gap-3 px-1 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#62778a] dark:text-[#9cabb9]">
-                <span>{activeUtility?.name || (isAdmin ? "National network" : orgLabel)}</span>
-              </div>
-              <Select
-                value={selectedUtilityId}
-                onValueChange={setSelectedUtilityId}
-                disabled={!isAdmin || !visibleUtilities.length}
-              >
-                <SelectTrigger className="h-9 rounded-xl border-[#afbec9] bg-[#cbd6de] px-3 text-[13px] text-[#263b4c] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed]">
-                  <SelectValue placeholder="Utility / Region" />
-                </SelectTrigger>
-                <SelectContent className="dashboard-scope-select-content z-[5000] border-[#afbec9] bg-[#cbd6de] text-[#263b4c] shadow-xl shadow-slate-900/15 dark:border-[#344453] dark:bg-[#17222e] dark:text-[#dce6ed]">
-                  {isAdmin ? <SelectItem value="all">All utilities</SelectItem> : null}
-                  {visibleUtilities.map((utility) => (
-                    <SelectItem key={utility.id} value={utility.id}>
-                      {utility.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
 
-              <Select
-                value={selectedDMAId}
-                onValueChange={setSelectedDMAId}
-                disabled={isDMA || (isAdmin && selectedUtilityId === "all") || !visibleDMAs.length}
-              >
-                <SelectTrigger className="h-9 rounded-xl border-[#afbec9] bg-[#cbd6de] px-3 text-[13px] text-[#263b4c] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed]">
-                  <SelectValue placeholder="DMA / District" />
-                </SelectTrigger>
-                <SelectContent className="dashboard-scope-select-content z-[5000] border-[#afbec9] bg-[#cbd6de] text-[#263b4c] shadow-xl shadow-slate-900/15 dark:border-[#344453] dark:bg-[#17222e] dark:text-[#dce6ed]">
-                  {!isDMA ? <SelectItem value="all">All DMAs</SelectItem> : null}
-                  {visibleDMAs.map((dma) => (
-                    <SelectItem key={dma.id} value={dma.id}>
-                      {dma.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </section>
 
           <ComparisonBarChartCard
             title="Reported vs resolved"
             subtitle={comparisonSubtitle}
             rows={comparisonRows}
+            reportsHref={reportedHref}
+            resolvedHref={resolvedHref}
           />
-          <LeakageTypeDonutCard rows={leakageTypeRows} />
+          <section className="rounded-xl border bg-card p-4 text-card-foreground">
+            <h2 className="mb-3 text-sm font-semibold">Leakage by type</h2>
+            <RankedCountBars rows={leakageTypeRows} />
+          </section>
         </aside>
       </div>
     </div>

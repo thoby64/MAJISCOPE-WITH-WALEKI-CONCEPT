@@ -7,6 +7,7 @@
 import { create } from "zustand"
 import { apiClient } from "@/lib/api-client"
 import CONFIG from "@/lib/config"
+import { useAuthStore } from "@/store/auth-store"
 import { transformKeys } from "@/lib/transform-data"
 
 const REFERENCE_CACHE_TTL = 30_000
@@ -17,6 +18,7 @@ const STORAGE_FACILITY_CACHE_TTL = 30_000
 const STORAGE_FACILITY_READING_CACHE_TTL = 5_000
 const WATER_SOURCE_CACHE_TTL = 30_000
 const REPORTS_CACHE_TTL = 10_000
+let mapOverviewRequest = 0
 
 // Type imports for proper typing
 import type {
@@ -359,6 +361,15 @@ export interface Report {
   updatedAt: string
 }
 
+export type MapOverviewReport = Pick<Report,
+  "id" | "trackingId" | "description" | "latitude" | "longitude" | "address" |
+  "regionName" | "districtName" | "priority" | "status" | "utilityId" | "utilityName" |
+  "dmaId" | "dmaName" | "teamId" | "teamName" | "slaDeadline" | "createdAt" |
+  "updatedAt" | "reportType" | "leakageType"
+>
+
+export const EMPTY_MAP_OVERVIEW: MapOverviewReport[] = []
+
 export interface ActivityLog {
   id: string
   action: string
@@ -440,6 +451,9 @@ interface DataState {
   teams: Team[]
   reports: Report[]
   reportsListTotal: number | null
+  mapOverviewReports: MapOverviewReport[]
+  mapOverviewTotal: number | null
+  mapOverviewOwner: string | null
   logs: ActivityLog[]
   notifications: Notification[]
   sensors: SensorSnap[]
@@ -460,7 +474,7 @@ interface DataState {
   fetchDMAs: (utilityId?: string) => Promise<void>
   fetchEngineers: (dmaId?: string) => Promise<void>
   fetchTeams: (dmaId?: string) => Promise<void>
-  fetchReports: (filters?: { utilityId?: string; dmaId?: string; status?: string; priority?: string; reportType?: string; search?: string; limit?: number; skip?: number }) => Promise<void>
+  fetchReports: (filters?: { utilityId?: string; dmaId?: string; status?: string; priority?: string; reportType?: string; needsRouting?: boolean; needsAssignment?: boolean; search?: string; limit?: number; skip?: number }) => Promise<void>
   fetchReportsForMap: (filters?: { utilityId?: string; dmaId?: string }) => Promise<void>
   fetchLogs: (utilityId?: string, dmaId?: string) => Promise<void>
   fetchNotifications: (userId: string) => Promise<void>
@@ -474,7 +488,7 @@ interface DataState {
     limit?: number,
     category?: SensorCategory,
     options?: { sensorId?: string; startAt?: string; endAt?: string }
-  ) => Promise<void>
+  ) => Promise<WaterSourceReading[]>
   fetchSensorReadings: (storageFacilityId: string, sensorId: string, options?: { limit?: number; startAt?: string; endAt?: string; category?: SensorCategory }) => Promise<StorageFacilityReading[]>
   updateStorageFacilityStatus: (storageFacilityId: string, status: "active" | "deactivated") => Promise<StorageFacilitySnap>
   updateWaterSourceStatus: (waterSourceId: string, status: "active" | "deactivated") => Promise<WaterSourceSnap>
@@ -499,8 +513,8 @@ interface DataState {
   deleteDMAManager: (id: string) => Promise<void>
   
   // CRUD: Reports
-  addReport: (data: Partial<Report>) => Promise<void>
-  updateReport: (id: string, data: Partial<Report>) => Promise<void>
+  addReport: (data: Partial<Report> & { expectedRoute?: { utilityId: string | null; dmaId: string | null } }) => Promise<void>
+  updateReport: (id: string, data: Partial<Report> & { expectedRoute?: { utilityId: string | null; dmaId: string | null } }) => Promise<void>
   deleteReport: (id: string) => Promise<void>
   
   // CRUD: Engineers
@@ -532,6 +546,9 @@ export const useDataStore = create<DataState>((set, get) => ({
   teams: [],
   reports: [],
   reportsListTotal: null,
+  mapOverviewReports: EMPTY_MAP_OVERVIEW,
+  mapOverviewTotal: null,
+  mapOverviewOwner: null,
   logs: [],
   notifications: [],
   sensors: [],
@@ -677,7 +694,7 @@ export const useDataStore = create<DataState>((set, get) => ({
   },
 
   // Fetch reports
-  fetchReports: async (filters?: { utilityId?: string; dmaId?: string; status?: string; priority?: string; reportType?: string; search?: string; limit?: number; skip?: number }) => {
+  fetchReports: async (filters?: { utilityId?: string; dmaId?: string; status?: string; priority?: string; reportType?: string; needsRouting?: boolean; needsAssignment?: boolean; search?: string; limit?: number; skip?: number }) => {
     try {
       const params = new URLSearchParams()
       if (filters?.utilityId) params.set("utility_id", filters.utilityId)
@@ -685,6 +702,8 @@ export const useDataStore = create<DataState>((set, get) => ({
       if (filters?.status) params.set("status", filters.status)
       if (filters?.priority) params.set("priority", filters.priority)
       if (filters?.reportType) params.set("report_type", filters.reportType)
+      if (filters?.needsRouting) params.set("needs_routing", "true")
+      if (filters?.needsAssignment) params.set("needs_assignment", "true")
       if (filters?.search) params.set("search", filters.search)
       params.set("limit", String(filters?.limit ?? 500))
       params.set("skip", String(filters?.skip ?? 0))
@@ -713,104 +732,47 @@ export const useDataStore = create<DataState>((set, get) => ({
     }
   },
 
-  // Load the complete scoped report set for dashboard totals and charts.
-  // Map marker rendering filters out records without usable coordinates.
-  fetchReportsForMap: async (filters?: { utilityId?: string; dmaId?: string }) => {
-    // Keep map pages deliberately small: the general report serializer also
-    // includes photo and assignment metadata, which can overwhelm hosted DBs
-    // when a single map request asks for hundreds of rows.
-    const pageSize = 100
-    const maxPages = 500
-
-    const loadReportsForScope = async (scope?: { utilityId?: string; dmaId?: string }) => {
-      const collected: Report[] = []
-      let total = 0
-      let skip = 0
-      let page = 0
-      let failed = false
-
-      while (page < maxPages) {
-        const params = new URLSearchParams()
-        if (scope?.utilityId) params.set("utility_id", scope.utilityId)
-        if (scope?.dmaId) params.set("dma_id", scope.dmaId)
-        params.set("limit", String(pageSize))
-        params.set("skip", String(skip))
-
-        const endpoint = `/reports?${params}`
-        const response = await apiClient.get<{ total?: number; items?: unknown[] }>(endpoint)
-        if (!response.success || !response.data) {
-          if (!isAbortLikeError(response.error, response.code)) {
-            console.warn("Unable to load reports for the map:", {
-              endpoint,
-              error: response.error,
-              code: response.code,
-              details: response.details,
-            })
-          }
-          failed = true
-          break
-        }
-
-        if (page === 0 && typeof response.data.total === "number") {
-          total = response.data.total
-        }
-
-        const batch = (response.data.items || []).map(transformKeys) as Report[]
-        collected.push(...batch)
-
-        if (batch.length < pageSize) break
-        if (total > 0 && collected.length >= total) break
-
-        skip += pageSize
-        page += 1
-      }
-
-      return {
-        reports: collected,
-        total: total || collected.length,
-        failed,
-      }
-    }
+  // Keep map summaries separate from full report records used by queues and details.
+  fetchReportsForMap: async (filters) => {
+    const request = ++mapOverviewRequest
+    const owner = useAuthStore.getState().currentUser?.id
+    if (!owner) return
+    let pageSize = 500
+    let endpoint = "/reports/map-overview"
+    const collected: MapOverviewReport[] = []
+    let total = 0
 
     try {
-      let result = await loadReportsForScope(filters)
+      for (let skip = 0; skip < 50_000; skip += pageSize) {
+        const params = new URLSearchParams({ limit: String(pageSize), skip: String(skip) })
+        if (filters?.utilityId) params.set("utility_id", filters.utilityId)
+        if (filters?.dmaId) params.set("dma_id", filters.dmaId)
 
-      // Keep the last working map data on a failed page instead of replacing
-      // it with an incomplete (or empty) result.
-      if (result.failed) return
-
-      if (!filters?.utilityId && !filters?.dmaId && result.reports.length === 0) {
-        const utilities = get().utilities
-        if (utilities.length > 0) {
-          const byId = new Map<string, Report>()
-          let total = 0
-
-          for (const utility of utilities) {
-            const utilityResult = await loadReportsForScope({ utilityId: utility.id })
-            total += utilityResult.total
-            utilityResult.reports.forEach((report) => {
-              byId.set(report.id, report)
-            })
-          }
-
-          result = {
-            reports: Array.from(byId.values()),
-            total: total || byId.size,
-            failed: false,
-          }
+        let response = await apiClient.get<{ total: number; items: unknown[] }>(`${endpoint}?${params}`)
+        if (request !== mapOverviewRequest || useAuthStore.getState().currentUser?.id !== owner) return
+        // Older deployments treat "map-overview" as a report ID.
+        if (skip === 0 && response.status === 404) {
+          endpoint = "/reports"
+          pageSize = 100
+          params.set("limit", String(pageSize))
+          response = await apiClient.get<{ total: number; items: unknown[] }>(`${endpoint}?${params}`)
         }
-      }
+        if (request !== mapOverviewRequest || useAuthStore.getState().currentUser?.id !== owner) return
+        if (!response.success || !response.data) throw new Error(response.error || "Unable to load the report overview.")
 
-      set({
-        reports: result.reports,
-        reportsListTotal: result.total,
-      })
+        if (skip === 0) total = response.data.total
+        const batch = response.data.items.map(transformKeys) as MapOverviewReport[]
+        collected.push(...batch)
+        if (batch.length < pageSize || collected.length >= total) break
+      }
+      if (request === mapOverviewRequest) {
+        set({ mapOverviewReports: collected, mapOverviewTotal: total, mapOverviewOwner: owner })
+      }
     } catch (error) {
-      console.error("Error fetching reports for map:", error)
+      if (!isAbortLikeError(error)) console.error("Error fetching report overview:", error)
     }
   },
 
-  // Fetch logs
   fetchLogs: async (utilityId?: string, dmaId?: string) => {
     try {
       const params = new URLSearchParams()
@@ -984,6 +946,7 @@ export const useDataStore = create<DataState>((set, get) => ({
           [`${waterSourceId}:${category}`]: readings,
         },
       }))
+      return readings
     } catch (error) {
       console.error("Error fetching water-source readings:", error)
       throw error
@@ -1274,7 +1237,7 @@ export const useDataStore = create<DataState>((set, get) => ({
     }
   },
 
-  updateReport: async (id: string, data: Partial<Report>) => {
+  updateReport: async (id, data) => {
     try {
       const response = await apiClient.put(`/reports/${id}`, data)
       if (!response.success) throw new Error(response.error || "Failed to update report")

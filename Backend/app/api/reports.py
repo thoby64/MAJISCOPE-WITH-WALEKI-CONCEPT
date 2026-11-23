@@ -4,7 +4,7 @@ CRUD operations for reports in the simplified DMA -> Team -> Engineer flow.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, case, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app.database.session import get_db
 from app.models import Report, Team, Engineer, DMA, Utility, ImageUpload, ImageTypeEnum, ActivityLog, MediaStorageDeletion
@@ -686,6 +686,189 @@ def _build_report_list_item(report: Report) -> ReportWithDetails:
     )
 
 
+def _scope_report_query(query, actor: CurrentUser):
+    if actor.user_type == "user":
+        return query
+    if actor.user_type == "utility_manager" and actor.utility_id:
+        return query.filter(Report.utility_id == actor.utility_id)
+    if actor.user_type == "dma_manager" and actor.dma_id:
+        return query.filter(Report.dma_id == actor.dma_id)
+    if actor.user_type == "engineer" and actor.team_id:
+        return query.filter(Report.team_id == actor.team_id)
+    return query.filter(Report.id.is_(None))
+
+
+def _awaiting_team_assignment():
+    return and_(Report.dma_id.isnot(None), Report.team_id.is_(None), Report.status == ReportStatusEnum.NEW)
+
+
+class OldestQueueReport(BaseModel):
+    id: str
+    tracking_id: str
+    created_at: UTCDateTime
+
+
+class OversightQueue(BaseModel):
+    total: int
+    oldest: Optional[OldestQueueReport]
+
+
+class UtilityOversightResponse(BaseModel):
+    dma_routing: OversightQueue
+    team_assignment: OversightQueue
+    repair_review: OversightQueue
+
+
+@reports_router.get("/utility-oversight", response_model=UtilityOversightResponse)
+async def get_utility_oversight(
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.user_type not in {"user", "utility_manager"}:
+        raise HTTPException(status_code=403, detail="Utility oversight requires administrator or utility manager access.")
+
+    scoped = _scope_report_query(db.query(Report), current_user)
+
+    def summarize(condition):
+        queue = scoped.filter(condition)
+        first = (
+            queue.with_entities(Report.id, Report.tracking_id, Report.created_at)
+            .order_by(Report.created_at.asc(), Report.id)
+            .first()
+        )
+        return OversightQueue(
+            total=queue.count(),
+            oldest=OldestQueueReport(**first._mapping) if first else None,
+        )
+
+    return UtilityOversightResponse(
+        dma_routing=summarize(and_(Report.utility_id.isnot(None), Report.dma_id.is_(None))),
+        team_assignment=summarize(_awaiting_team_assignment()),
+        repair_review=summarize(Report.status == ReportStatusEnum.PENDING_APPROVAL),
+    )
+
+
+class MapReportPoint(BaseModel):
+    id: str
+    tracking_id: str
+    description: str
+    latitude: float
+    longitude: float
+    address: Optional[str]
+    region_name: Optional[str]
+    district_name: Optional[str]
+    utility_name: str
+    dma_name: str
+    priority: ReportPriorityEnum
+    status: ReportStatusEnum
+
+
+class MapOverviewReport(MapReportPoint):
+    utility_id: Optional[str]
+    dma_id: Optional[str]
+    team_id: Optional[str]
+    team_name: Optional[str]
+    sla_deadline: Optional[UTCDateTime]
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
+    report_type: str
+    leakage_type: Optional[str]
+
+
+class MapOverviewResponse(BaseModel):
+    total: int
+    items: list[MapOverviewReport]
+
+
+class MapMarkersResponse(BaseModel):
+    truncated: bool
+    items: list[MapReportPoint]
+
+
+def _map_report_query(db: Session, actor: CurrentUser, utility_id: Optional[str], dma_id: Optional[str]):
+    query = _scope_report_query(db.query(Report), actor)
+    if utility_id:
+        query = query.filter(Report.utility_id == utility_id)
+    if dma_id:
+        query = query.filter(Report.dma_id == dma_id)
+    return query
+
+
+def _map_point_columns():
+    return (
+        Report.id, Report.tracking_id, Report.description, Report.latitude, Report.longitude,
+        Report.address, Report.region_name, Report.district_name, Report.priority, Report.status,
+        Utility.name.label("utility_name"), DMA.name.label("dma_name"),
+    )
+
+
+def _map_point_values(row):
+    data = dict(row._mapping)
+    data["dma_name"] = data["dma_name"] or ("Unassigned DMA" if data["utility_name"] else "Unassigned Location")
+    data["utility_name"] = data["utility_name"] or "Unassigned Utility"
+    return data
+
+
+@reports_router.get("/map-overview", response_model=MapOverviewResponse)
+async def report_map_overview(
+    utility_id: Optional[str] = None,
+    dma_id: Optional[str] = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=1000),
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = _map_report_query(db, current_user, utility_id, dma_id)
+    total = query.count()
+    rows = (
+        query.outerjoin(Utility, Report.utility_id == Utility.id)
+        .outerjoin(DMA, Report.dma_id == DMA.id)
+        .outerjoin(Team, Report.team_id == Team.id)
+        .with_entities(
+            *_map_point_columns(), Report.utility_id, Report.dma_id, Report.team_id,
+            Team.name.label("team_name"), Report.sla_deadline, Report.created_at,
+            Report.updated_at, Report.report_type, Report.leakage_type,
+        )
+        .order_by(Report.created_at.desc(), Report.id)
+        .offset(skip).limit(limit).all()
+    )
+    return MapOverviewResponse(total=total, items=[
+        MapOverviewReport.model_validate(_map_point_values(row)) for row in rows
+    ])
+
+
+@reports_router.get("/map-markers", response_model=MapMarkersResponse)
+async def report_map_markers(
+    south: float = Query(..., ge=-90, le=90),
+    west: float = Query(..., ge=-180, le=180),
+    north: float = Query(..., ge=-90, le=90),
+    east: float = Query(..., ge=-180, le=180),
+    utility_id: Optional[str] = None,
+    dma_id: Optional[str] = None,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if south >= north or west >= east:
+        raise HTTPException(status_code=422, detail="The map bounds must have positive width and height.")
+    limit = 500
+    rows = (
+        _map_report_query(db, current_user, utility_id, dma_id)
+        .filter(
+            Report.latitude.between(south, north),
+            Report.longitude.between(west, east),
+            or_(Report.latitude != 0, Report.longitude != 0),
+        )
+        .outerjoin(Utility, Report.utility_id == Utility.id)
+        .outerjoin(DMA, Report.dma_id == DMA.id)
+        .with_entities(*_map_point_columns())
+        .order_by(Report.created_at.desc(), Report.id)
+        .limit(limit + 1).all()
+    )
+    return MapMarkersResponse(truncated=len(rows) > limit, items=[
+        MapReportPoint.model_validate(_map_point_values(row)) for row in rows[:limit]
+    ])
+
+
 @reports_router.get("", response_model=ReportListResponse)
 async def list_reports(
     dma_id: str = Query(None),
@@ -694,6 +877,8 @@ async def list_reports(
     priority_filter: str = Query(None, alias="priority"),
     report_type_filter: str = Query(None, alias="report_type"),
     search: str = Query(None),
+    needs_routing: bool = Query(False),
+    needs_assignment: bool = Query(False),
     user_id: str = Query(None, alias="user_id"),  # Add user_id filter for engineers
     skip: int = Query(0, ge=0),
     limit: int = Query(250, ge=1, le=500),
@@ -713,21 +898,8 @@ async def list_reports(
         selectinload(Report.images),
     )
     
-    # Role-based filtering
-    if current_user.user_type == "utility_manager" and current_user.utility_id:
-        # Utility managers see reports from their utility only
-        query = query.filter(Report.utility_id == current_user.utility_id)
-    elif current_user.user_type == "dma_manager" and current_user.dma_id:
-        # DMA managers see reports from their DMA only
-        query = query.filter(Report.dma_id == current_user.dma_id)
-    elif current_user.user_type == "engineer":
-        # Engineers see reports assigned to their team.
-        if current_user.team_id:
-            query = query.filter(Report.team_id == current_user.team_id)
-        else:
-            query = query.filter(Report.team_id == "__unassigned_team__")
-    # Admins see all reports
-    
+    query = _scope_report_query(query, current_user)
+
     # Apply additional filters
     if dma_id:
         query = query.filter(Report.dma_id == dma_id)
@@ -739,7 +911,9 @@ async def list_reports(
         # Allow filtering by specific user_id (for admin/manager views)
         query = query.filter(Report.assigned_engineer_id == user_id)
     
-    if status_filter:
+    if status_filter == "resolved":
+        query = query.filter(Report.status.in_([ReportStatusEnum.APPROVED, ReportStatusEnum.CLOSED]))
+    elif status_filter:
         query = query.filter(Report.status == status_filter)
 
     if priority_filter:
@@ -765,6 +939,12 @@ async def list_reports(
             )
         )
 
+    if needs_routing:
+        query = query.filter(or_(Report.utility_id.is_(None), Report.dma_id.is_(None)))
+
+    if needs_assignment:
+        query = query.filter(_awaiting_team_assignment())
+
     if has_coordinates:
         query = query.filter(
             Report.latitude.isnot(None),
@@ -773,9 +953,18 @@ async def list_reports(
         )
     
     total = query.count()
+    order = (Report.created_at.desc(), Report.updated_at.desc(), Report.id)
+    if needs_routing or needs_assignment:
+        urgency = case(
+            (Report.priority == ReportPriorityEnum.CRITICAL, 0),
+            (Report.priority == ReportPriorityEnum.HIGH, 1),
+            (Report.priority == ReportPriorityEnum.MEDIUM, 2),
+            else_=3,
+        )
+        order = (urgency, Report.created_at.asc(), Report.id)
     reports = (
         query
-        .order_by(Report.created_at.desc(), Report.updated_at.desc())
+        .order_by(*order)
         .offset(skip)
         .limit(limit)
         .all()
@@ -1174,7 +1363,7 @@ async def update_report(
     db: Session = Depends(get_db),
 ):
     """Update report details (requires authentication)"""
-    report = db.query(Report).filter(Report.id == report_id).first()
+    report = db.query(Report).filter(Report.id == report_id).with_for_update().first()
     
     if not report:
         raise HTTPException(
@@ -1183,8 +1372,8 @@ async def update_report(
         )
     
     # Check access
-    if current_user.user_type == "utility_manager" and current_user.utility_id:
-        if report.utility_id != current_user.utility_id:
+    if current_user.user_type == "utility_manager":
+        if not current_user.utility_id or report.utility_id != current_user.utility_id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     elif current_user.user_type == "dma_manager" and current_user.dma_id:
         if report.dma_id != current_user.dma_id:
@@ -1192,6 +1381,7 @@ async def update_report(
     
     before_data = _report_audit_snapshot(report)
     update_data = report_data.dict(exclude_unset=True)
+    update_data.pop("expected_route", None)
     incoming_photos = update_data.pop("photos", None)
     next_utility_id = update_data.pop("utility_id", None) if "utility_id" in update_data else None
     next_dma_id = update_data.pop("dma_id", None) if "dma_id" in update_data else None
@@ -1199,6 +1389,20 @@ async def update_report(
     changed_fields: list[str] = []
 
     if "utility_id" in report_data.model_fields_set or "dma_id" in report_data.model_fields_set:
+        if current_user.user_type not in {"user", "utility_manager"}:
+            raise HTTPException(status_code=403, detail="Only administrators and utility managers can route reports.")
+
+        expected = report_data.expected_route
+        if expected and (report.utility_id, report.dma_id) != (expected.utility_id, expected.dma_id):
+            raise HTTPException(status_code=409, detail="This report was already updated. Refresh it to review the current route and activity.")
+
+        if current_user.user_type == "utility_manager":
+            if report.dma_id:
+                raise HTTPException(status_code=409, detail="This report already has a DMA. Refresh it to review the current route.")
+            if not next_dma_id or ("utility_id" in report_data.model_fields_set and next_utility_id != report.utility_id):
+                raise HTTPException(status_code=403, detail="Choose a DMA within your utility.")
+            next_utility_id = report.utility_id
+
         next_utility = db.query(Utility).filter(Utility.id == next_utility_id).first() if next_utility_id else None
         if next_utility_id and not next_utility:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Utility not found")
@@ -1216,17 +1420,30 @@ async def update_report(
         if next_dma and not next_utility:
             next_utility = db.query(Utility).filter(Utility.id == next_dma.utility_id).first()
 
-        report.utility_id = next_utility.id if next_utility else None
-        report.dma_id = next_dma.id if next_dma else None
-
-        if report.team_id:
-            report.team_id = None
-            changed_fields.append("team_id")
-        if report.assigned_engineer_id:
-            report.assigned_engineer_id = None
-            changed_fields.append("assigned_engineer_id")
-
-        changed_fields.extend(["utility_id", "dma_id"])
+        target_route = (next_utility.id if next_utility else None, next_dma.id if next_dma else None)
+        if target_route != (report.utility_id, report.dma_id):
+            dma_changed = report.dma_id != target_route[1]
+            report.utility_id, report.dma_id = target_route
+            changed_fields.extend(["utility_id", "dma_id"])
+            if dma_changed:
+                if report.team_id:
+                    report.team_id = None
+                    changed_fields.append("team_id")
+                if report.assigned_engineer_id:
+                    report.assigned_engineer_id = None
+                    changed_fields.append("assigned_engineer_id")
+                if report.status in {ReportStatusEnum.ASSIGNED, ReportStatusEnum.IN_PROGRESS,
+                                     ReportStatusEnum.PENDING_APPROVAL, ReportStatusEnum.REJECTED}:
+                    report.status = ReportStatusEnum.NEW
+                    changed_fields.append("status")
+                if next_dma and report.status == ReportStatusEnum.NEW:
+                    notification = _queue_dma_manager_notification(
+                        db, report, title="New report needs assignment",
+                        message=f"Report {report.tracking_id} was routed to {next_dma.name}. Review it and assign a team.",
+                        notification_type=NotificationTypeEnum.WARNING,
+                    )
+                    if notification:
+                        queued_notifications.append(notification)
 
     classification_changed = bool({"report_type", "leakage_type"} & report_data.model_fields_set)
     incoming_report_type = update_data.pop("report_type", None)
@@ -1280,6 +1497,8 @@ async def update_report(
     
     db.commit()
     db.refresh(report)
+    if queued_notifications:
+        deliver_notifications_push(queued_notifications, db)
     
     return _build_report_with_details(report, db)
 
@@ -1455,7 +1674,7 @@ async def assign_report(
             detail="Only DMA Managers can assign reports",
         )
     
-    report = db.query(Report).filter(Report.id == report_id).first()
+    report = db.query(Report).filter(Report.id == report_id).with_for_update().first()
     
     if not report:
         raise HTTPException(

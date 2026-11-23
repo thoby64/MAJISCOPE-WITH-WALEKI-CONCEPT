@@ -275,7 +275,7 @@ export default function SensorDataPage() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search name, DMA, or utility"
           aria-label="Search storage facilities by name, DMA, or utility"
-          className="h-10 min-w-56 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 text-xs font-medium shadow-sm focus:border-cyan-400 focus:outline-none"
+          className="h-10 min-w-56 rounded-xl border border-input bg-card px-3 text-xs font-medium text-card-foreground shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         <Select value={utilityFilter || "__all_utilities__"} onValueChange={(value) => { setUtilityFilter(value === "__all_utilities__" ? "" : value); setDmaFilter("") }} disabled={role === "utility_manager" || role === "dma_manager"}>
           <SelectTrigger className="h-10 w-auto rounded-xl px-3 text-xs font-medium"><SelectValue placeholder="All Utilities" /></SelectTrigger>

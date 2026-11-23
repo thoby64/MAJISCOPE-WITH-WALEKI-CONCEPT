@@ -65,7 +65,7 @@ export function getSimpleMapStatusMeta(status: string) {
   }
 }
 
-export function computeLeakKpis(reports: Report[]) {
+export function computeLeakKpis(reports: Pick<Report, "status" | "priority" | "latitude" | "longitude">[]) {
   return {
     total: reports.length,
     repaired: reports.filter((report) => isResolvedReport(report.status)).length,
@@ -80,7 +80,7 @@ export function normalizeLeakageType(value: string | null | undefined): LeakageT
   return LEAKAGE_TYPE_KEYS.includes(normalized) ? normalized : "unknown"
 }
 
-export function computeLeakageTypeDistribution(reports: Report[]): LeakageTypeDistributionRow[] {
+export function computeLeakageTypeDistribution(reports: Pick<Report, "reportType" | "leakageType">[]): LeakageTypeDistributionRow[] {
   const counts = new Map<LeakageType, number>(LEAKAGE_TYPE_KEYS.map((type) => [type, 0]))
   const leakageReports = reports.filter((report) => (report.reportType || "leakage") === "leakage")
 
@@ -106,7 +106,7 @@ export function computeLeakageTypeDistribution(reports: Report[]): LeakageTypeDi
     .filter((row) => row.count > 0)
 }
 
-export function computeReportTypeDistribution(reports: Report[]): ReportTypeDistributionRow[] {
+export function computeReportTypeDistribution(reports: Pick<Report, "reportType">[]): ReportTypeDistributionRow[] {
   const reportTypes: Array<{
     type: ReportType
     name: string

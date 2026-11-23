@@ -380,22 +380,23 @@ export default function ActivityLogsPage() {
               {logs.length === 0 ? (
                 <tr className="reports-empty-row"><td colSpan={6} className="py-16 text-center text-slate-500 dark:text-slate-400">{loading ? "Loading activity logs..." : "No logs match the selected filters."}</td></tr>
               ) : (
-                logs.map((log) => {
-                  const EventIcon = eventIcon(log.event_type)
-                  return (
+                logs.map((log) => (
                   <tr key={log.id}>
                     <td data-label="Time" className="text-xs text-slate-500 dark:text-slate-400">{formatDate(log.timestamp)}</td>
-                    <td data-label="Action"><div className="flex min-w-0 items-start gap-2"><EventIcon className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" /><div className="min-w-0"><p className="truncate font-semibold text-slate-950 dark:text-white">{prettyLabel(log.action)}</p><p className="truncate text-xs text-slate-500 dark:text-slate-400" title={log.target_name || log.details || log.request_path || "No target"}>{log.target_name || log.details || log.request_path || "No target"}</p></div></div></td>
+                    <td data-label="Action">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-950 dark:text-white">{prettyLabel(log.action)}</p>
+                        <p className="truncate text-xs text-slate-500 dark:text-slate-400" title={log.target_name || log.details || log.request_path || "No target"}>{log.target_name || log.details || log.request_path || "No target"}</p>
+                      </div>
+                    </td>
                     <td data-label="Actor"><span className="reports-cell-truncate" title={log.user_name}>{log.user_name}</span></td>
                     <td data-label="Entity"><span className="reports-cell-truncate capitalize" title={prettyLabel(log.entity)}>{prettyLabel(log.entity)}</span></td>
-                    <td data-label="Status"><span className={cn("inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold", normalizedStatus(log.status) === "failed" ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200")}>
-                      {normalizedStatus(log.status) === "failed" ? <XCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                    <td data-label="Status"><span className={cn("inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-semibold", normalizedStatus(log.status) === "failed" ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200")}>
                       {normalizedStatus(log.status)}
                     </span></td>
                     <td data-label="Open" className="text-right"><Button variant="outline" size="sm" onClick={() => setSelectedLog(log)}>Details</Button></td>
                   </tr>
-                  )
-                })
+                ))
               )}
               </tbody>
             </table>

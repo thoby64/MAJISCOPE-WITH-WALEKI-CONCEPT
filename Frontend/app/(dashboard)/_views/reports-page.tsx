@@ -1,13 +1,17 @@
 "use client"
 
-import { useMemo, useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { getReportWorkflow, REPORT_QUEUE_LABELS } from "@/lib/report-workflow"
+import { Suspense, useMemo, useState, useEffect, useRef } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useAuthStore } from "@/store/auth-store"
 import { useDataStore } from "@/store/data-store"
 import { ReportStatusBadge, PriorityBadge } from "@/components/shared/status-badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 import { Input } from "@/components/ui/input"
+import { PageHeader } from "@/components/shared/page-header"
+import { Button } from "@/components/ui/button"
 import {
   Select,
   SelectContent,
@@ -36,13 +40,13 @@ import {
   ChevronsRight,
   ChevronLeft,
 } from "lucide-react"
-import { formatTanzaniaDateTime } from "@/lib/date-time"
+import { formatElapsedWait, formatTanzaniaDateTime } from "@/lib/date-time"
 import { LeakageTypeBadge } from "@/components/shared/leakage-type-badge"
 import { ReportTypeBadge } from "@/components/shared/report-type-badge"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faArrowUpRightFromSquare, faCalendarDays, faFileLines, faLocationDot } from "@fortawesome/free-solid-svg-icons"
 
-type ReportStatus = "new" | "assigned" | "in_progress" | "pending_approval" | "approved" | "rejected" | "closed"
+type ReportStatus = "resolved" | "new" | "assigned" | "in_progress" | "pending_approval" | "approved" | "rejected" | "closed"
 type ReportPriority = "low" | "medium" | "high" | "critical"
 type ReportType = "leakage" | "non_leakage"
 
@@ -51,7 +55,8 @@ const STATUS_FILTERS: { value: "all" | ReportStatus; label: string }[] = [
   { value: "new", label: "New" },
   { value: "assigned", label: "Assigned" },
   { value: "in_progress", label: "In Progress" },
-  { value: "pending_approval", label: "Awaiting DMA Approval" },
+  { value: "pending_approval", label: REPORT_QUEUE_LABELS.repairReview },
+  { value: "resolved", label: "Resolved" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
   { value: "closed", label: "Closed" },
@@ -147,7 +152,15 @@ const formatReportDateLabel = (dateString: string | undefined): string => {
 }
 
 export default function ReportsPage() {
-  const router = useRouter()
+  return <Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">Loading reports…</p>}><ReportsWorkspace /></Suspense>
+}
+
+function ReportsWorkspace() {
+  const query = useSearchParams()
+  const utilityScope = query.get("utility") ?? undefined
+  const dmaScope = query.get("dma") ?? undefined
+  const linkView = query.get("view")
+  const listQuery = query.toString()
   const { currentUser } = useAuthStore()
   const { 
     reports, 
@@ -157,6 +170,7 @@ export default function ReportsPage() {
     fetchEngineers,
   } = useDataStore()
 
+  const [needsAssignment, setNeedsAssignment] = useState(false)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | ReportStatus>("all")
   const [priorityFilter, setPriorityFilter] = useState<"all" | ReportPriority>("all")
@@ -165,6 +179,53 @@ export default function ReportsPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [loading, setLoading] = useState(true)
+  const [ready, setReady] = useState(false)
+  const restoreScroll = useRef<number | null>(null)
+  const storageKey = currentUser ? `majiscope:report-list:${currentUser.id}` : null
+
+  useEffect(() => {
+    if (!storageKey) return
+    const view = linkView
+    setStatusFilter(view === "resolved" ? "resolved" : view === "repair-review" ? "pending_approval" : "all")
+    try {
+      const saved = sessionStorage.getItem(storageKey)
+      sessionStorage.removeItem(storageKey)
+      const state = saved ? JSON.parse(saved) : null
+      if (state?.url === window.location.pathname + window.location.search) {
+        setSearch(state.search)
+        setDebouncedSearch(state.search.trim())
+        setStatusFilter(state.statusFilter)
+        setPriorityFilter(state.priorityFilter)
+        setReportTypeFilter(state.reportTypeFilter)
+        setPageSize(state.pageSize)
+        setCurrentPage(state.currentPage)
+        setNeedsAssignment(state.needsAssignment)
+        restoreScroll.current = state.scroll
+      } else {
+        setCurrentPage(1)
+        setSearch("")
+        setDebouncedSearch("")
+        setPriorityFilter("all")
+        setReportTypeFilter("all")
+        setNeedsAssignment(view === "needs-assignment")
+      }
+    } catch {
+      setNeedsAssignment(view === "needs-assignment")
+    }
+    setReady(true)
+  }, [storageKey, linkView, listQuery])
+
+  useEffect(() => {
+    if (loading || restoreScroll.current === null) return
+    const top = restoreScroll.current
+    const frame = requestAnimationFrame(() => {
+      const main = document.querySelector("main")
+      if (main) main.scrollTop = top
+      else window.scrollTo({ top })
+      restoreScroll.current = null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [loading])
 
   const isAdmin = currentUser?.role === "admin"
   const isUtility = currentUser?.role === "utility_manager"
@@ -188,11 +249,14 @@ export default function ReportsPage() {
 
   useEffect(() => {
     async function loadReportsPage() {
+      if (!ready) return
       setLoading(true)
       const dmaId = isDMA ? currentUser?.dmaId ?? "" : undefined
       const utilityId = isUtility ? currentUser?.utilityId ?? "" : undefined
       const filters = {
-        ...(isDMA ? { dmaId } : isUtility ? { utilityId } : {}),
+        needsAssignment,
+        utilityId: isUtility ? utilityId : utilityScope,
+        dmaId: isDMA ? dmaId : dmaScope,
         ...(statusFilter !== "all" ? { status: statusFilter } : {}),
         ...(priorityFilter !== "all" ? { priority: priorityFilter } : {}),
         ...(reportTypeFilter !== "all" ? { reportType: reportTypeFilter } : {}),
@@ -205,7 +269,7 @@ export default function ReportsPage() {
       setLoading(false)
     }
     void loadReportsPage()
-  }, [currentPage, currentUser, debouncedSearch, fetchReports, isDMA, isUtility, pageSize, priorityFilter, reportTypeFilter, statusFilter])
+  }, [currentPage, currentUser, debouncedSearch, dmaScope, utilityScope, fetchReports, isDMA, isUtility, needsAssignment, pageSize, priorityFilter, ready, reportTypeFilter, statusFilter])
 
   // Scope reports based on role
   const scopedReports = useMemo(() => {
@@ -235,7 +299,7 @@ export default function ReportsPage() {
           (r.districtName?.toLowerCase() || "").includes(query)
 
         const matchesStatus =
-          statusFilter === "all" ? true : r.status === statusFilter
+          statusFilter === "all" || (statusFilter === "resolved" ? r.status === "approved" || r.status === "closed" : r.status === statusFilter)
 
         const matchesPriority =
           priorityFilter === "all" ? true : r.priority === priorityFilter
@@ -243,17 +307,13 @@ export default function ReportsPage() {
         const matchesReportType =
           reportTypeFilter === "all" ? true : (r.reportType || "leakage") === reportTypeFilter
 
-        return matchesSearch && matchesStatus && matchesPriority && matchesReportType
+        const matchesView = !needsAssignment || Boolean(r.dmaId && !r.teamId && r.status === "new")
+        return matchesSearch && matchesStatus && matchesPriority && matchesReportType && matchesView
       })
 
-      // Sort by createdAt (most recent first)
-      return filtered.sort((a, b) => {
-        const dateA = new Date(a.createdAt).getTime()
-        const dateB = new Date(b.createdAt).getTime()
-        return dateB - dateA
-      })
+      return filtered
     },
-    [debouncedSearch, scopedReports, statusFilter, priorityFilter, reportTypeFilter]
+    [debouncedSearch, needsAssignment, scopedReports, statusFilter, priorityFilter, reportTypeFilter]
   )
 
   const totalFilteredReports = reportsListTotal ?? filteredReports.length
@@ -266,15 +326,21 @@ export default function ReportsPage() {
   )
 
   useEffect(() => {
-    setCurrentPage(1)
-  }, [pageSize, priorityFilter, reportTypeFilter, search, statusFilter])
+    if (!loading && currentPage > totalPages) setCurrentPage(totalPages)
+  }, [currentPage, loading, totalPages])
 
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages)
-  }, [currentPage, totalPages])
+  function rememberReportList() {
+    if (storageKey) {
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify({
+          search, statusFilter, priorityFilter, reportTypeFilter, pageSize, currentPage,
+          needsAssignment, url: window.location.pathname + window.location.search, scroll: document.querySelector("main")?.scrollTop ?? window.scrollY,
+        }))
+      } catch {
+        // Navigation still works when browser storage is disabled.
+      }
+    }
 
-  function openDetail(report: { id: string; trackingId?: string }) {
-    router.push(`/dashboard/reports/${report.trackingId || report.id}`)
   }
 
   // Stats
@@ -299,21 +365,10 @@ export default function ReportsPage() {
     <div className="reports-workspace flex min-h-full flex-col gap-4">
       {/* Modern Header with Stats */}
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-3 text-[1.7rem] font-semibold leading-tight tracking-[-0.05em] text-[#172b3a] dark:text-[#edf3f7] sm:text-[2rem]">
-              <FileText className="h-6 w-6 text-[#147b91] dark:text-[#74c7d7]" />
-              Reports
-            </h1>
-            <p className="mt-1 text-[13px] text-[#627587] dark:text-[#a0afbd]">
-              {isDMA
-                ? "Assign and manage report items in your DMA"
-                : isUtility
-                  ? "Monitor report items across your utility"
-                  : "National view of all report items"}
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          title="Reports"
+          description={isDMA ? "Assign and manage reports in your DMA." : isUtility ? "Monitor reports across your utility." : "Review reports nationwide."}
+        />
 
         {/* Stats Cards */}
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -324,6 +379,18 @@ export default function ReportsPage() {
         </div>
       </div>
 
+      {(utilityScope || dmaScope) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span>Filtered to the area selected on the dashboard.</span>
+          <Link href="/dashboard/reports" className="rounded font-medium text-primary underline focus-visible:ring-2 focus-visible:ring-ring">Clear area filter</Link>
+        </div>
+      )}
+      <div role="group" aria-label="Report view" className="flex gap-2">
+        <Button variant={needsAssignment ? "outline" : "default"} aria-pressed={!needsAssignment}
+          onClick={() => { setNeedsAssignment(false); setCurrentPage(1) }}>All reports</Button>
+        <Button variant={needsAssignment ? "default" : "outline"} aria-pressed={needsAssignment}
+          onClick={() => { setNeedsAssignment(true); setStatusFilter("all"); setCurrentPage(1) }}>{REPORT_QUEUE_LABELS.teamAssignment}</Button>
+      </div>
       {/* Modern Search & Filters */}
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
@@ -333,13 +400,13 @@ export default function ReportsPage() {
             <Input
               placeholder="Search by tracking ID, address..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
               className="h-10 rounded-xl border-[#afbec9] bg-[#cbd6de] pl-10 text-[#263c4d] shadow-none placeholder:text-[#71879a] focus-visible:ring-[#147b91]/25 dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] dark:placeholder:text-[#8295a5]"
             />
           </div>
           
           {/* Status Filter */}
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
+          <Select value={statusFilter} disabled={needsAssignment} onValueChange={(v) => { setStatusFilter(v as typeof statusFilter); setCurrentPage(1) }}>
             <SelectTrigger className="h-10 w-full rounded-xl border-[#afbec9] bg-[#cbd6de] text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] sm:w-44">
               <Filter className="h-4 w-4 mr-2 text-slate-400" />
               <SelectValue placeholder="Status" />
@@ -354,7 +421,7 @@ export default function ReportsPage() {
           </Select>
           
           {/* Priority Filter */}
-          <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v as typeof priorityFilter)}>
+          <Select value={priorityFilter} onValueChange={(v) => { setPriorityFilter(v as typeof priorityFilter); setCurrentPage(1) }}>
             <SelectTrigger className="h-10 w-full rounded-xl border-[#afbec9] bg-[#cbd6de] text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] sm:w-36">
               <SelectValue placeholder="Priority" />
             </SelectTrigger>
@@ -367,7 +434,7 @@ export default function ReportsPage() {
             </SelectContent>
           </Select>
 
-          <Select value={reportTypeFilter} onValueChange={(v) => setReportTypeFilter(v as typeof reportTypeFilter)}>
+          <Select value={reportTypeFilter} onValueChange={(v) => { setReportTypeFilter(v as typeof reportTypeFilter); setCurrentPage(1) }}>
             <SelectTrigger className="h-10 w-full rounded-xl border-[#afbec9] bg-[#cbd6de] text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] sm:w-44">
               <SelectValue placeholder="Report type" />
             </SelectTrigger>
@@ -393,9 +460,9 @@ export default function ReportsPage() {
           <div className="border-b border-[#afbec9] bg-[#c5d1da] px-4 py-3.5 dark:border-[#2b3b4a] dark:bg-[#192633] sm:px-5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-slate-800">Live Report Queue</p>
+                <h2 className="text-sm font-semibold text-foreground">{needsAssignment ? REPORT_QUEUE_LABELS.teamAssignment : statusFilter === "pending_approval" ? REPORT_QUEUE_LABELS.repairReview : "Report queue"}</h2>
                 <p className="text-xs text-slate-500">
-                  Newest report items appear first. Select any report row to open the full report page.
+                  {needsAssignment ? "Highest priority first, with the oldest reports first within each priority." : "Newest reports first."}
                 </p>
               </div>
               <div className="flex flex-col gap-2 sm:items-end">
@@ -408,7 +475,7 @@ export default function ReportsPage() {
                   <span>Rows</span>
                   <Select
                     value={String(pageSize)}
-                    onValueChange={(value) => setPageSize(Number(value) as typeof pageSize)}
+                    onValueChange={(value) => { setPageSize(Number(value) as typeof pageSize); setCurrentPage(1) }}
                   >
                     <SelectTrigger className="h-8 w-24 rounded-lg border-[#afbec9] bg-[#cbd6de] text-xs text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed]">
                       <SelectValue />
@@ -447,7 +514,7 @@ export default function ReportsPage() {
                   <TableHead className="w-[17%] whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <FontAwesomeIcon icon={faCalendarDays} className="h-3.5 w-3.5" />
-                      Created
+                      {needsAssignment ? "Waiting time" : "Created"}
                     </div>
                   </TableHead>
                   <TableHead className="w-[8%] whitespace-nowrap text-right">Open</TableHead>
@@ -477,8 +544,7 @@ export default function ReportsPage() {
                     return (
                       <TableRow
                         key={report.id}
-                        onClick={() => openDetail(report)}
-                        className="cursor-pointer border-b border-[#afbec9]/65 dark:border-[#2b3b4a]"
+                        className="border-b border-[#afbec9]/65 dark:border-[#2b3b4a]"
                       >
                         {/* Tracking ID */}
                         <TableCell data-label="Tracking ID">
@@ -533,29 +599,30 @@ export default function ReportsPage() {
 
                         {/* Status */}
                         <TableCell data-label="Status">
-                          <ReportStatusBadge status={report.status} />
+                          <ReportStatusBadge status={report.status} label={getReportWorkflow(report).label} />
+                          <p className="mt-1 text-xs text-muted-foreground">{report.teamName || (report.dmaId ? "No team assigned" : "Needs routing")}</p>
                         </TableCell>
 
                         {/* Created Time */}
-                        <TableCell data-label="Created">
+                        <TableCell data-label={needsAssignment ? "Waiting time" : "Created"}>
                           <div className="flex min-w-0 items-start gap-2 text-sm text-slate-600">
                             <FontAwesomeIcon icon={faCalendarDays} className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
                             <div className="space-y-1">
                               <p className="whitespace-nowrap text-sm font-medium text-slate-700" title={formatTanzaniaDateTime(report.createdAt)}>
-                                {formatReportDateLabel(report.createdAt)}
+                                {needsAssignment ? formatElapsedWait(report.createdAt) ?? "Unknown" : formatReportDateLabel(report.createdAt)}
                               </p>
                               <p className="whitespace-nowrap text-xs text-slate-500">
-                                {formatReportTime(report.createdAt)}
+                                {needsAssignment ? `Reported ${formatReportDateLabel(report.createdAt)}` : formatReportTime(report.createdAt)}
                               </p>
                             </div>
                           </div>
                         </TableCell>
 
                         <TableCell data-label="Open" className="text-right">
-                          <div className="inline-flex items-center gap-1 text-sm font-medium text-[#147b91] dark:text-[#74c7d7]">
+                          <Link href={`/dashboard/reports/${report.trackingId || report.id}`} onClick={rememberReportList} aria-label={`Open report ${report.trackingId}`} className="inline-flex min-h-9 items-center gap-1 rounded text-sm font-medium text-[#147b91] focus-visible:ring-2 focus-visible:ring-ring dark:text-[#74c7d7]">
                             Open
                             <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="h-3 w-3" />
-                          </div>
+                          </Link>
                         </TableCell>
                       </TableRow>
                     )

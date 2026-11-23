@@ -8,11 +8,12 @@ import type { ReportStatus, ReportPriority, EntityStatus } from "@/lib/types"
 
 interface StatusBadgeProps {
   status: ReportStatus
+  label?: string
   className?: string
 }
 
-export function ReportStatusBadge({ status, className }: StatusBadgeProps) {
-  const config = REPORT_STATUS_CONFIG[status]
+export function ReportStatusBadge({ status, label, className }: StatusBadgeProps) {
+  const config = REPORT_STATUS_CONFIG[status] ?? REPORT_STATUS_CONFIG.new
   return (
     <span
       className={cn(
@@ -22,7 +23,7 @@ export function ReportStatusBadge({ status, className }: StatusBadgeProps) {
         className
       )}
     >
-      {config.label}
+      {label ?? config.label}
     </span>
   )
 }

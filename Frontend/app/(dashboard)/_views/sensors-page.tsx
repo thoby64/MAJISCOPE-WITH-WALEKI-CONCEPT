@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { FlaskConical, Waves } from "lucide-react"
 import { PageHeader } from "@/components/shared/page-header"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { MeasuredCondition, ReadingFreshness } from "@/components/water-level/reading-status"
 import { WaterStatusPill } from "@/components/water-level/status-pill"
+import { Input } from "@/components/ui/input"
 import { useDataStore } from "@/store/data-store"
 
 export default function SensorsPage() {
@@ -68,21 +69,21 @@ export default function SensorsPage() {
       />
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-slate-500">{visibleSensors.length} sensor{visibleSensors.length === 1 ? "" : "s"}</p>
+        <p className="text-sm text-muted-foreground">{visibleSensors.length} sensor{visibleSensors.length === 1 ? "" : "s"}</p>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
-          <input
+          <Input
             value={deviceIdFilter}
             onChange={(event) => setDeviceIdFilter(event.target.value)}
             placeholder="Filter by device ID"
             aria-label="Filter sensors by device ID"
-            className="sensor-filter-input h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+            className="h-10 bg-background"
           />
-          <input
+          <Input
             value={assetNameFilter}
             onChange={(event) => setAssetNameFilter(event.target.value)}
             placeholder="Filter by asset name"
             aria-label="Filter sensors by parent asset name"
-            className="sensor-filter-input h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+            className="h-10 bg-background"
           />
           <Select value={utilityFilter || "__all_utilities__"} onValueChange={(value) => { setUtilityFilter(value === "__all_utilities__" ? "" : value); setDmaFilter("") }}>
             <SelectTrigger aria-label="Filter sensors by utility" className="h-10 rounded-xl px-3 text-sm"><SelectValue placeholder="All utilities" /></SelectTrigger>
@@ -103,26 +104,26 @@ export default function SensorsPage() {
         </div>
       </div>
 
-      <Card className="overflow-hidden border-slate-200/70 bg-white shadow-sm">
+      <Card className="overflow-hidden border-border bg-card shadow-sm">
         <CardContent className="p-0">
-          <Table className="reports-data-table min-w-[1100px]">
+          <Table className="reports-data-table sensor-management-table">
             <TableHeader>
               <TableRow>
-                <TableHead className="px-6 py-4">Device ID</TableHead>
-                <TableHead className="px-6 py-4">Category</TableHead>
-                <TableHead className="px-6 py-4">Parent type</TableHead>
-                <TableHead className="px-6 py-4">Attached to</TableHead>
-                <TableHead className="px-6 py-4">Utility</TableHead>
-                <TableHead className="px-6 py-4">DMA</TableHead>
-                <TableHead className="px-6 py-4">Status</TableHead>
-                <TableHead className="px-6 py-4">Last reading</TableHead>
-                <TableHead className="px-6 py-4">Activation</TableHead>
+                <TableHead className="w-[11%] whitespace-normal">Device ID</TableHead>
+                <TableHead className="w-[10%] whitespace-normal">Category</TableHead>
+                <TableHead className="w-[10%] whitespace-normal">Parent type</TableHead>
+                <TableHead className="w-[14%] whitespace-normal">Attached to</TableHead>
+                <TableHead className="w-[8%] whitespace-normal">Utility</TableHead>
+                <TableHead className="w-[10%] whitespace-normal">DMA</TableHead>
+                <TableHead className="w-[11%] whitespace-normal">Last measured condition</TableHead>
+                <TableHead className="w-[17%] whitespace-normal">Reading freshness</TableHead>
+                <TableHead className="w-[9%] whitespace-normal">Activation</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visibleSensors.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={9} className="px-6 py-16 text-center text-sm text-slate-500">
+                <TableRow className="reports-empty-row">
+                  <TableCell colSpan={9} className="px-6 py-16 text-center text-sm text-muted-foreground">
                     {sensors.length === 0 ? "No linked sensors are available yet." : "No sensors match the selected filters."}
                   </TableCell>
                 </TableRow>
@@ -133,52 +134,41 @@ export default function SensorsPage() {
                   return (
                     <TableRow key={sensor.id}>
                       <TableCell data-label="Device ID" className="px-6 py-4">
-                        <span className="flex items-center gap-2 font-medium text-slate-800">
+                        <span className="flex items-center gap-2 font-medium text-foreground">
                           {sensor.deviceId}
                         </span>
                       </TableCell>
                       <TableCell data-label="Category" className="px-6 py-4">
-                        <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        <span className={`sensor-category-badge inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
                           sensor.category === "water_quality"
                             ? "bg-cyan-50 text-cyan-700"
                             : "bg-emerald-50 text-emerald-700"
                         }`}>
-                          {sensor.category === "water_quality" ? (
-                            <FlaskConical className="h-3 w-3" />
-                          ) : (
-                            <Waves className="h-3 w-3" />
-                          )}
                           {sensor.category === "water_quality" ? "Quality" : "Level"}
                         </span>
                       </TableCell>
-                      <TableCell data-label="Parent type" className="px-6 py-4 text-sm text-slate-600">
+                      <TableCell data-label="Parent type" className="px-6 py-4 text-sm text-muted-foreground">
                         {sensor.assetType === "water_source" ? "Water source" : "Storage facility"}
                       </TableCell>
-                      <TableCell data-label="Attached to" className="px-6 py-4 text-sm text-slate-600">
+                      <TableCell data-label="Attached to" className="px-6 py-4 text-sm text-muted-foreground">
                         {sensor.assetType === "water_source"
                           ? waterSource?.name || waterSource?.sourceKey || sensor.waterSourceName || sensor.waterSourceId
                           : storageFacility?.name || storageFacility?.sourceKey || sensor.storageFacilityName || sensor.storageFacilityId}
                       </TableCell>
-                      <TableCell data-label="Utility" className="px-6 py-4 text-sm text-slate-600">
+                      <TableCell data-label="Utility" className="px-6 py-4 text-sm text-muted-foreground">
                         {utilityNameById.get(sensor.utilityId) || "—"}
                       </TableCell>
-                      <TableCell data-label="DMA" className="px-6 py-4 text-sm text-slate-600">
+                      <TableCell data-label="DMA" className="px-6 py-4 text-sm text-muted-foreground">
                         {sensor.dmaId ? dmaNameById.get(sensor.dmaId) || "—" : "Unassigned"}
                       </TableCell>
-                      <TableCell data-label="Status" className="px-6 py-4">
-                        <WaterStatusPill status={sensor.status} />
+                      <TableCell data-label="Last measured condition" className="px-6 py-4">
+                        <MeasuredCondition status={sensor.lastReading?.status} showIcon={false} />
                       </TableCell>
-                      <TableCell data-label="Last reading" className="px-6 py-4 text-xs text-slate-500">
-                        {sensor.lastReading
-                          ? sensor.lastReading.category === "water_quality"
-                            ? `${Object.values(sensor.lastReading.parameters ?? {}).length} param(s) · ${sensor.lastReading.occurredAt}`
-                            : `${(sensor.lastReading.waterLevelM ?? 0).toFixed(2)} m · ${sensor.lastReading.occurredAt}`
-                          : "No readings"}
+                      <TableCell data-label="Reading freshness" className="px-6 py-4">
+                        <ReadingFreshness sensor={sensor} compact />
                       </TableCell>
                       <TableCell data-label="Activation" className="px-6 py-4">
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${sensor.activated ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
-                          {sensor.activated ? "Active" : "Inactive"}
-                        </span>
+                        <WaterStatusPill status={sensor.activated ? "active" : "inactive"} showIcon={false} className="w-fit whitespace-nowrap" />
                       </TableCell>
                     </TableRow>
                   )

@@ -73,3 +73,16 @@ export function formatTanzaniaMonthLabel(value: DateInput, fallback = "") {
   if (!date) return fallback
   return safeFormat(date, { month: "short" })
 }
+
+
+export function formatElapsedWait(value: DateInput, now = Date.now()): string | null {
+  const date = parseDate(value)
+  if (!date) return null
+  const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60_000))
+  if (minutes < 1) return "Less than a minute"
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} hr`
+  const days = Math.floor(hours / 24)
+  return `${days} ${days === 1 ? "day" : "days"}`
+}

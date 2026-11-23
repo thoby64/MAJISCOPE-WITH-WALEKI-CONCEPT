@@ -62,8 +62,14 @@ class AnonymousReportCreate(BaseModel):
         return self
 
 
+class ExpectedReportRoute(BaseModel):
+    utility_id: Optional[str]
+    dma_id: Optional[str]
+
+
 class ReportUpdate(BaseModel):
     """Schema for updating report"""
+    expected_route: Optional[ExpectedReportRoute] = None
     description: Optional[str] = Field(None, max_length=2000)
     priority: Optional[ReportPriority] = None
     address: Optional[str] = Field(None, max_length=500)

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { WaterStatusPill } from "@/components/water-level/status-pill"
+import { MeasuredCondition, ReadingFreshness } from "@/components/water-level/reading-status"
 import { formatTanzaniaDateTime } from "@/lib/date-time"
 import { WATER_LEVEL_POLL_INTERVAL_MS, WATER_SOURCE_READING_HISTORY_LIMIT } from "@/lib/water-level"
 import { useDataStore, type SensorCategory } from "@/store/data-store"
@@ -88,7 +88,7 @@ export default function WaterSourceSensorDetailPage() {
       />
 
       {!source ? (
-        <Card><CardContent className="py-14 text-center text-sm text-slate-500">Water source not found.</CardContent></Card>
+        <Card><CardContent className="py-14 text-center text-sm text-muted-foreground">Water source not found.</CardContent></Card>
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
@@ -96,9 +96,9 @@ export default function WaterSourceSensorDetailPage() {
               <CardContent className="flex items-start gap-4 p-5">
                 <span className="rounded-2xl bg-sky-50 p-3 text-sky-700"><Waves className="h-6 w-6" /></span>
                 <div className="min-w-0">
-                  <h2 className="font-semibold text-slate-900">{source.name || source.sourceKey}</h2>
-                  <p className="mt-1 capitalize text-sm text-slate-500">{source.sourceType?.replaceAll("_", " ") || "Water source"}</p>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+                  <h2 className="font-semibold text-foreground">{source.name || source.sourceKey}</h2>
+                  <p className="mt-1 capitalize text-sm text-muted-foreground">{source.sourceType?.replaceAll("_", " ") || "Water source"}</p>
+                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <MapPin className="h-3.5 w-3.5" />
                     {source.latitude != null && source.longitude != null
                       ? `${source.latitude.toFixed(5)}, ${source.longitude.toFixed(5)}`
@@ -110,14 +110,18 @@ export default function WaterSourceSensorDetailPage() {
             <Card>
               <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Installed sensors</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-900">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Installed sensors</p>
+                  <p className="mt-1 text-lg font-semibold text-foreground">
                     {source.activeSensorCount} active · {sourceSensors.length} linked
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <WaterStatusPill status={activeSensor?.status ?? "inactive"} />
-                </div>
+                {activeSensor && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Last measured condition</p>
+                    <MeasuredCondition status={activeSensor.lastReading?.status} />
+                    <div><ReadingFreshness sensor={activeSensor} /></div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -164,25 +168,25 @@ export default function WaterSourceSensorDetailPage() {
             <CardContent className="p-5">
               <div className="flex items-center gap-2">
                 <Droplets className="h-5 w-5 text-cyan-600" />
-                <h2 className="font-semibold text-slate-900">
+                <h2 className="font-semibold text-foreground">
                   {category === "water_level" ? "Measured source water level" : "Water quality measurements"}
                 </h2>
               </div>
               {!activeSensor ? (
-                <p className="mt-4 text-sm text-slate-500">
+                <p className="mt-4 text-sm text-muted-foreground">
                   {sourceSensors.some((sensor) => sensor.category === category)
                     ? "The linked sensor is inactive."
                     : `No ${category === "water_level" ? "water-level" : "water-quality"} sensor is linked to this source.`}
                 </p>
               ) : !latestReading ? (
-                <p className="mt-4 text-sm text-slate-500">Waiting for the first reading from {activeSensor.deviceId}.</p>
+                <p className="mt-4 text-sm text-muted-foreground">Waiting for the first reading from {activeSensor.deviceId}.</p>
               ) : category === "water_level" ? (
                 <div className="mt-5 grid gap-4 sm:grid-cols-3">
                   <Metric label="Measured depth" value={latestReading.depthM} unit="m" />
                   <Metric label="Derived level" value={latestReading.waterLevelM} unit="m" />
                   <div>
-                    <p className="text-xs text-slate-500">Reading status</p>
-                    <div className="mt-2"><WaterStatusPill status={latestReading.status} /></div>
+                    <p className="text-xs text-muted-foreground">Reading status</p>
+                    <div className="mt-2"><MeasuredCondition status={latestReading.status} /></div>
                   </div>
                 </div>
               ) : (
@@ -199,16 +203,16 @@ export default function WaterSourceSensorDetailPage() {
             <CardContent className="p-0">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
                 <div>
-                  <h2 className="font-semibold text-slate-900">Reading history</h2>
-                  <p className="mt-1 text-xs text-slate-500">Showing the latest {WATER_SOURCE_READING_HISTORY_LIMIT} readings. Values use their measurement units; no storage-capacity percentage is inferred.</p>
+                  <h2 className="font-semibold text-foreground">Reading history</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">Showing the latest {WATER_SOURCE_READING_HISTORY_LIMIT} readings. Values use their measurement units; no storage-capacity percentage is inferred.</p>
                 </div>
               </div>
               {readings.length === 0 ? (
-                <p className="px-5 py-10 text-center text-sm text-slate-500">No readings available.</p>
+                <p className="px-5 py-10 text-center text-sm text-muted-foreground">No readings available.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[600px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <thead className="bg-muted text-xs uppercase text-muted-foreground">
                       <tr>
                         <th className="px-5 py-3">Received at</th>
                         <th className="px-5 py-3">Sensor</th>
@@ -219,14 +223,14 @@ export default function WaterSourceSensorDetailPage() {
                     <tbody>
                       {readings.map((reading) => (
                         <tr key={reading.readingId} className="border-t">
-                          <td className="px-5 py-3 text-slate-600">{formatTanzaniaDateTime(reading.occurredAt)}</td>
+                          <td className="px-5 py-3 text-muted-foreground">{formatTanzaniaDateTime(reading.occurredAt)}</td>
                           <td className="px-5 py-3 font-mono text-xs">{sourceSensors.find((sensor) => sensor.id === reading.sensorId)?.deviceId || "—"}</td>
                           <td className="px-5 py-3 text-slate-700">
                             {category === "water_level"
                               ? `Depth ${(reading.depthM ?? 0).toFixed(2)} m · level ${(reading.waterLevelM ?? 0).toFixed(2)} m`
                               : Object.entries(reading.parameters ?? {}).slice(0, 3).map(([key, value]) => `${PARAMETER_LABELS[key] || key}: ${value}`).join(" · ")}
                           </td>
-                          <td className="px-5 py-3"><WaterStatusPill status={reading.status} /></td>
+                          <td className="px-5 py-3"><MeasuredCondition status={reading.status} showIcon={false} /></td>
                         </tr>
                       ))}
                     </tbody>

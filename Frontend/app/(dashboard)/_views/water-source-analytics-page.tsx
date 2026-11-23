@@ -1,14 +1,19 @@
 "use client"
 
+import { useMonitoringHistory } from "@/lib/use-monitoring-history"
+import { compactMonitoringTrend } from "@/lib/monitoring-trend"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { Activity, ArrowLeft, Calendar, Download, FlaskConical, RefreshCw, Waves } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/shared/page-header"
 import { Card, CardContent } from "@/components/ui/card"
 import { WaterStatusPill } from "@/components/water-level/status-pill"
-import { formatTanzaniaDateTime, formatTanzaniaTime } from "@/lib/date-time"
+import { formatTanzaniaDateTime, formatTanzaniaTime, normalizeNaiveIsoAsUtc } from "@/lib/date-time"
 import { useDataStore, type SensorCategory, type WaterSourceReading } from "@/store/data-store"
+
+const EMPTY_READINGS: WaterSourceReading[] = []
 
 type Period = "24h" | "7d" | "30d" | "90d" | "all"
 
@@ -63,9 +68,6 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
   const [period, setPeriod] = useState<Period>("7d")
   const [parameter, setParameter] = useState("ph")
   const [levelMeasure, setLevelMeasure] = useState<"water_level" | "depth">("water_level")
-  const [readings, setReadings] = useState<WaterSourceReading[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
 
   useEffect(() => {
     void fetchSensors()
@@ -81,29 +83,18 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
   const source = waterSources.find((item) => item.id === waterSourceId)
   const sourceName = source?.name || source?.sourceKey || sensor?.waterSourceName || "Water source"
 
-  const load = useCallback(async () => {
-    if (!waterSourceId || !sensorId) return
-    setLoading(true)
-    setError("")
-    try {
-      const periodSpec = PERIODS.find((item) => item.key === period)
-      const startAt = periodSpec?.ms
-        ? new Date(Date.now() - periodSpec.ms).toISOString().replace(/Z$/, "")
-        : undefined
-      await fetchWaterSourceReadings(waterSourceId, 5000, category, { sensorId, startAt })
-      const fresh = useDataStore.getState().waterSourceReadingsByWaterSource[`${waterSourceId}:${category}`] ?? []
-      setReadings(fresh
-        .filter((reading) => reading.sensorId === sensorId)
-        .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt)))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load sensor analytics.")
-      setReadings([])
-    } finally {
-      setLoading(false)
-    }
-  }, [category, fetchWaterSourceReadings, period, sensorId, waterSourceId])
+  const fetchHistory = useCallback(async () => {
+    if (!waterSourceId || !sensorId) return []
+    const periodSpec = PERIODS.find((item) => item.key === period)
+    const startAt = periodSpec?.ms ? new Date(Date.now() - periodSpec.ms).toISOString().replace(/Z$/, "") : undefined
+    const rows = await fetchWaterSourceReadings(waterSourceId, 5000, category, { sensorId, startAt })
+    return rows.filter((reading) => reading.sensorId === sensorId)
+      .sort((a, b) => Date.parse(normalizeNaiveIsoAsUtc(a.occurredAt)) - Date.parse(normalizeNaiveIsoAsUtc(b.occurredAt)))
+  }, [fetchWaterSourceReadings, period, sensorId, waterSourceId, category])
 
-  useEffect(() => { void load() }, [load])
+  const scope = waterSourceId && sensorId ? JSON.stringify([waterSourceId, sensorId, period, category]) : null
+  const { readings: history, error, loading, load } = useMonitoringHistory(scope, fetchHistory)
+  const readings = history ?? EMPTY_READINGS
 
   useEffect(() => {
     if (category === "water_level" && readings.length && !readings.some((reading) => (reading.h1M ?? 0) > 0)) {
@@ -141,12 +132,15 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
     ? levelMeasure === "depth" ? "Sensor depth" : "Estimated water level"
     : PARAMETER_LABELS[parameter] ?? parameter
 
-  const points = useMemo(() => readings.flatMap((reading) => {
+  const points = useMemo(() => readings.map((reading) => {
     const value = category === "water_level"
       ? levelMeasure === "depth" ? reading.depthM : reading.waterLevelM
       : readingParameter(reading, parameter)
-    return value == null ? [] : [{ time: reading.occurredAt, value }]
-  }), [category, levelMeasure, parameter, readings])
+    return { time: Date.parse(normalizeNaiveIsoAsUtc(reading.occurredAt)), value }
+  }).filter((point) => Number.isFinite(point.time)), [category, levelMeasure, parameter, readings])
+  const chartPoints = useMemo(() => compactMonitoringTrend(points, (point) => point.value), [points])
+  const measuredCount = points.filter((point) => point.value != null).length
+
 
   function exportCsv() {
     const rows = category === "water_level"
@@ -170,7 +164,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
   }
 
   if (!sensorId) {
-    return <Card><CardContent className="p-8 text-sm text-slate-600">Select a sensor to view analytics.</CardContent></Card>
+    return <Card><CardContent className="p-8 text-sm text-muted-foreground">Select a sensor to view analytics.</CardContent></Card>
   }
 
   return (
@@ -180,7 +174,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
           <Button
             variant="ghost"
             onClick={() => router.push(`/dashboard/sensor-data/water-sources/${waterSourceId}`)}
-            className="mb-2 -ml-2 h-8 rounded-lg px-2 text-sm text-slate-500"
+            className="mb-2 -ml-2 h-8 rounded-lg px-2 text-sm text-muted-foreground"
           >
             <ArrowLeft className="mr-1.5 h-4 w-4" /> Back to source details
           </Button>
@@ -188,8 +182,8 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
             {category === "water_level" ? <Waves className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}
             <span className="text-sm font-semibold">{category === "water_level" ? "Water level analytics" : "Water quality analytics"}</span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-slate-800">{sourceName}</h1>
-          <p className="mt-1 text-sm text-slate-500">Sensor {sensor?.deviceId ?? sensorId} · {readings.length.toLocaleString()} readings in period</p>
+          <PageHeader title={sourceName} />
+          <p className="mt-1 text-sm text-muted-foreground">Sensor {sensor?.deviceId ?? sensorId} · {readings.length.toLocaleString()} readings in period</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {PERIODS.map(({ key, label }) => (
@@ -198,21 +192,22 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
             </Button>
           ))}
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+            <RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? "motion-safe:animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
       </div>
 
-      {error && <Card className="border-rose-200 bg-rose-50"><CardContent className="p-4 text-sm text-rose-700">{error}</CardContent></Card>}
-      {!sensor && !loading && <Card><CardContent className="p-6 text-sm text-slate-600">No active sensor is linked to this source for the selected category.</CardContent></Card>}
-      {loading ? (
-        <Card><CardContent className="p-12 text-center text-sm text-slate-500">Loading sensor history…</CardContent></Card>
+      {loading && readings.length > 0 && <p role="status" className="text-sm text-muted-foreground">Refreshing readings…</p>}
+      {error && <Card className="border-destructive/30 bg-destructive/5"><CardContent className="p-4 text-sm text-destructive">{error}{readings.length > 0 && " Showing the last loaded readings."}</CardContent></Card>}
+      {!sensor && !loading && <Card><CardContent className="p-6 text-sm text-muted-foreground">No active sensor is linked to this source for the selected category.</CardContent></Card>}
+      {loading && !readings.length ? (
+        <Card><CardContent className="p-12 text-center text-sm text-muted-foreground">Loading sensor history…</CardContent></Card>
       ) : sensor && (
         <>
           {category === "water_level" && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-sm font-medium text-slate-600">Chart measurement:</span>
+                <span className="mr-1 text-sm font-medium text-muted-foreground">Chart measurement:</span>
                 <Button size="sm" variant={levelMeasure === "water_level" ? "default" : "outline"} onClick={() => setLevelMeasure("water_level")}>
                   Estimated water level
                 </Button>
@@ -224,7 +219,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
           )}
           {category === "water_quality" && (
             <Card><CardContent className="p-5">
-              <div className="mb-3 flex items-center gap-2"><Activity className="h-4 w-4 text-cyan-700" /><h2 className="text-sm font-semibold text-slate-800">Choose a parameter</h2></div>
+              <div className="mb-3 flex items-center gap-2"><Activity className="h-4 w-4 text-cyan-700" /><h2 className="text-sm font-semibold text-foreground">Choose a parameter</h2></div>
               {parameterKeys.length ? (
                 <div className="flex flex-wrap gap-2">
                   {parameterKeys.map((key) => (
@@ -233,7 +228,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
                     </Button>
                   ))}
                 </div>
-              ) : <p className="text-sm text-slate-500">No quality parameters were recorded in this period.</p>}
+              ) : <p className="text-sm text-muted-foreground">No quality parameters were recorded in this period.</p>}
             </CardContent></Card>
           )}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -245,20 +240,20 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
           <Card>
             <CardContent className="p-5">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="font-semibold text-slate-800">{metricName} over time</h2><p className="text-xs text-slate-500">Readings from this water-source sensor</p></div>
-                <span className="flex items-center gap-1.5 text-xs text-slate-500"><Calendar className="h-3.5 w-3.5" />{points.length} readings</span>
+                <div><h2 className="font-semibold text-foreground">{metricName} over time</h2><p className="text-xs text-muted-foreground">Readings from this water-source sensor</p></div>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Calendar className="h-3.5 w-3.5" />{measuredCount} readings</span>
               </div>
-              {points.length < 2 ? (
-                <div className="flex h-72 items-center justify-center text-sm text-slate-500">At least two readings are needed to draw a trend.</div>
+              {measuredCount < 2 ? (
+                <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">At least two readings are needed to draw a trend.</div>
               ) : (
                 <ResponsiveContainer width="100%" height={320}>
-                  <AreaChart data={points}>
+                  <AreaChart data={chartPoints}>
                     <defs><linearGradient id="sourceAnalyticsFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0891b2" stopOpacity={0.28} /><stop offset="100%" stopColor="#0891b2" stopOpacity={0.02} /></linearGradient></defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="time" tickFormatter={(value) => formatTanzaniaTime(value)} minTickGap={36} />
+                    <CartesianGrid strokeDasharray="3 3" className="[&_line]:stroke-border" />
+                    <XAxis dataKey="time" type="number" domain={["dataMin", "dataMax"]} tickFormatter={(value) => formatTanzaniaTime(new Date(value))} minTickGap={36} />
                     <YAxis domain={["auto", "auto"]} unit={unit ? ` ${unit}` : ""} />
-                    <Tooltip labelFormatter={(label) => formatTanzaniaDateTime(String(label))} formatter={(value) => [`${Number(value).toFixed(2)}${unit ? ` ${unit}` : ""}`, metricName]} />
-                    <Area type="monotone" dataKey="value" name={metricName} stroke="#0891b2" strokeWidth={2.5} fill="url(#sourceAnalyticsFill)" />
+                    <Tooltip labelFormatter={(label) => formatTanzaniaDateTime(new Date(label))} formatter={(value) => [`${Number(value).toFixed(2)}${unit ? ` ${unit}` : ""}`, metricName]} />
+                    <Area connectNulls={false} isAnimationActive={false} type="monotone" dataKey="value" name={metricName} stroke="#0891b2" strokeWidth={2.5} fill="url(#sourceAnalyticsFill)" />
                   </AreaChart>
                 </ResponsiveContainer>
               )}
@@ -267,42 +262,43 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
           {category === "water_quality" && (
             <section className="flex flex-col gap-3">
               <div>
-                <h2 className="font-semibold text-slate-800">All parameter trends</h2>
-                <p className="text-xs text-slate-500">Separate charts keep each measurement on its own scale. Select a chart to inspect its full history above.</p>
+                <h2 className="font-semibold text-foreground">All parameter trends</h2>
+                <p className="text-xs text-muted-foreground">Separate charts keep each measurement on its own scale. Select a chart to inspect its full history above.</p>
               </div>
               {parameterKeys.length ? (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   {parameterKeys.map((key, index) => {
                     const label = PARAMETER_LABELS[key] ?? key
                     const unit = PARAMETER_UNITS[key] ?? ""
-                    const keyPoints = readings.flatMap((reading) => {
+                    const keyPoints = readings.map((reading) => {
                       const value = readingParameter(reading, key)
-                      return value == null ? [] : [{ time: reading.occurredAt, value }]
+                      return { time: Date.parse(normalizeNaiveIsoAsUtc(reading.occurredAt)), value }
                     })
-                    const latestValue = keyPoints.at(-1)?.value
+                    const measured = keyPoints.filter((point) => point.value != null)
+                    const latestValue = measured.at(-1)?.value
                     const chartColor = ["#0891b2", "#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777"][index % 6]
                     return (
-                      <Card key={key} className={`border-slate-200/70 bg-white shadow-sm ${parameter === key ? "ring-1 ring-cyan-600/40" : ""}`}>
+                      <Card key={key} className={`border-border bg-card shadow-sm ${parameter === key ? "ring-1 ring-cyan-600/40" : ""}`}>
                         <CardContent className="p-4">
                           <button type="button" onClick={() => setParameter(key)} className="mb-2 flex w-full items-start justify-between gap-3 text-left">
                             <span>
-                              <span className="block text-sm font-semibold text-slate-800">{label}</span>
-                              <span className="text-xs text-slate-500">{keyPoints.length} readings{unit ? ` · ${unit}` : ""}</span>
+                              <span className="block text-sm font-semibold text-foreground">{label}</span>
+                              <span className="text-xs text-muted-foreground">{measured.length} readings{unit ? ` · ${unit}` : ""}</span>
                             </span>
-                            <span className="whitespace-nowrap text-sm font-bold text-slate-800">
+                            <span className="whitespace-nowrap text-sm font-bold text-foreground">
                               {latestValue == null ? "—" : `${latestValue.toFixed(2)}${unit ? ` ${unit}` : ""}`}
                             </span>
                           </button>
-                          {keyPoints.length < 2 ? (
+                          {measured.length < 2 ? (
                             <div className="flex h-36 items-center justify-center text-xs text-slate-400">Not enough readings to show a trend</div>
                           ) : (
                             <ResponsiveContainer width="100%" height={150}>
-                              <AreaChart data={keyPoints} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} onClick={() => setParameter(key)}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                                <XAxis dataKey="time" tickFormatter={(value) => formatTanzaniaTime(value)} minTickGap={42} tick={{ fontSize: 9, fill: "#64748b" }} />
-                                <YAxis domain={["auto", "auto"]} width={52} tick={{ fontSize: 9, fill: "#64748b" }} />
-                                <Tooltip labelFormatter={(value) => formatTanzaniaDateTime(String(value))} formatter={(value) => [`${Number(value).toFixed(2)}${unit ? ` ${unit}` : ""}`, label]} />
-                                <Area type="monotone" dataKey="value" stroke={chartColor} strokeWidth={2} fill={chartColor} fillOpacity={0.12} />
+                              <AreaChart data={compactMonitoringTrend(keyPoints.filter((point) => Number.isFinite(point.time)), (point) => point.value, 240)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} onClick={() => setParameter(key)}>
+                                <CartesianGrid strokeDasharray="3 3" className="[&_line]:stroke-border" />
+                                <XAxis dataKey="time" type="number" domain={["dataMin", "dataMax"]} tickFormatter={(value) => formatTanzaniaTime(new Date(value))} minTickGap={42} tick={{ fontSize: 9, fill: "currentColor" }} />
+                                <YAxis domain={["auto", "auto"]} width={52} tick={{ fontSize: 9, fill: "currentColor" }} />
+                                <Tooltip labelFormatter={(value) => formatTanzaniaDateTime(new Date(value))} formatter={(value) => [`${Number(value).toFixed(2)}${unit ? ` ${unit}` : ""}`, label]} />
+                                <Area connectNulls={false} isAnimationActive={false} type="monotone" dataKey="value" stroke={chartColor} strokeWidth={2} fill={chartColor} fillOpacity={0.12} />
                               </AreaChart>
                             </ResponsiveContainer>
                           )}
@@ -312,23 +308,23 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
                   })}
                 </div>
               ) : (
-                <Card><CardContent className="py-8 text-center text-sm text-slate-500">Parameter charts will appear when readings are available.</CardContent></Card>
+                <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Parameter charts will appear when readings are available.</CardContent></Card>
               )}
             </section>
           )}
           <Card>
             <CardContent className="p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div><h2 className="font-semibold text-slate-800">Readings</h2><p className="text-xs text-slate-500">Newest readings first · up to 5,000 fetched per period</p></div>
+                <div><h2 className="font-semibold text-foreground">Readings</h2><p className="text-xs text-muted-foreground">Newest readings first · up to 5,000 fetched per period</p></div>
                 <Button variant="outline" size="sm" onClick={exportCsv} disabled={!readings.length}><Download className="mr-1.5 h-4 w-4" />Export CSV</Button>
               </div>
-              {!readings.length ? <p className="py-8 text-center text-sm text-slate-500">No readings are available for this period.</p> : (
-                <div className="overflow-x-auto rounded-xl border border-slate-100">
+              {!readings.length ? <p className="py-8 text-center text-sm text-muted-foreground">No readings are available for this period.</p> : (
+                <div className="overflow-x-auto rounded-xl border border-border">
                   <table className="w-full min-w-[600px] text-sm">
-                    <thead><tr className="border-b bg-slate-50 text-left text-xs text-slate-500"><th className="px-4 py-3">Time</th><th className="px-4 py-3">Measurement</th><th className="px-4 py-3">Status</th></tr></thead>
+                    <thead><tr className="border-b bg-muted text-left text-xs text-muted-foreground"><th className="px-4 py-3">Time</th><th className="px-4 py-3">Measurement</th><th className="px-4 py-3">Status</th></tr></thead>
                     <tbody>{[...readings].reverse().slice(0, 100).map((reading) => (
                       <tr key={reading.readingId} className="border-b last:border-0">
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatTanzaniaDateTime(reading.occurredAt)}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatTanzaniaDateTime(reading.occurredAt)}</td>
                         <td className="px-4 py-3 text-slate-700">
                           {category === "water_level"
                             ? `Sensor depth ${(reading.depthM ?? 0).toFixed(2)} m · estimated level ${(reading.waterLevelM ?? 0).toFixed(2)} m`
@@ -349,5 +345,5 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
 }
 
 function Summary({ title, value, detail }: { title: string; value: string; detail: string }) {
-  return <Card><CardContent className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p><p className="mt-3 text-2xl font-bold text-slate-800">{value}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></CardContent></Card>
+  return <Card><CardContent className="p-5"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p><p className="mt-3 text-2xl font-bold text-foreground">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p></CardContent></Card>
 }

@@ -194,11 +194,11 @@ export function AppSidebar() {
                   onClick={() => toggleGroup(section.id, open)}
                   aria-expanded={open}
                   aria-controls={`sidebar-section-${section.id}`}
-                  className="group mb-1 flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#96b1b5] transition-colors duration-150 hover:bg-white/[0.055] hover:text-[#c6d7db] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#66c6bf]/55"
+                  className="group mb-1 flex min-h-9 w-full cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold uppercase tracking-wide text-[#96b1b5] transition-colors duration-150 hover:bg-white/[0.055] hover:text-[#c6d7db] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#66c6bf]/55"
                 >
                   <span className="min-w-0 flex-1 truncate text-left">{section.label}</span>
                   {!open ? (
-                    <span className="text-[9px] font-medium tabular-nums text-[#96b1b5]/70 group-hover:text-[#c6d7db]">
+                    <span className="text-xs font-medium tabular-nums text-[#96b1b5]/70 group-hover:text-[#c6d7db]">
                       {sectionItems.length}
                     </span>
                   ) : null}
@@ -214,7 +214,7 @@ export function AppSidebar() {
               <div
                 id={`sidebar-section-${section.id}`}
                 className={cn(
-                  "grid transition-[grid-template-rows] duration-200 ease-out",
+                  "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
                   open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
                 )}
               >
@@ -235,11 +235,11 @@ export function AppSidebar() {
                           isActive={isActive}
                           tooltip={isMobile ? undefined : item.title}
                           className={cn(
-                            "group relative h-10 rounded-lg text-[13px] font-medium transition-all duration-200 ease-out",
+                            "group relative h-11 rounded-lg text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-teal-300",
                             isCollapsed ? "mx-auto w-10 justify-center px-0" : "w-full justify-start gap-3 px-3",
                             isActive
                               ? "bg-[#2b4356] text-white shadow-[inset_3px_0_0_#65c8d0] hover:bg-[#344f63] hover:text-white"
-                              : "text-[#d2dce5] hover:translate-x-0.5 hover:bg-white/[0.075] hover:text-white"
+                              : "text-[#d2dce5] hover:bg-white/[0.075] hover:text-white"
                           )}
                         >
                           <Link

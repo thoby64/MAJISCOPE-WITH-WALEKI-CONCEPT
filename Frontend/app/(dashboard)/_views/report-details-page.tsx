@@ -1,5 +1,6 @@
 "use client"
 
+import { getReportWorkflow } from "@/lib/report-workflow"
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import {
@@ -43,7 +44,7 @@ import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 
 const getOriginalReportPhotos = (report: Report) =>
-  report.reportPhotos !== undefined ? report.reportPhotos : report.photos
+  report.reportPhotos ?? report.photos ?? []
 
 const getRepairPhotos = (report: Report) => [
   ...(report.submissionBeforePhotos ?? []).map((uri) => ({ uri, label: "Before Resolution" })),
@@ -282,6 +283,19 @@ function getWorkflowSteps(report: Report): WorkflowStep[] {
 
 export default function ReportDetailPage() {
   const router = useRouter()
+  function returnToReports() {
+    const userId = useAuthStore.getState().currentUser?.id
+    let target = "/dashboard/reports"
+    try {
+      const saved = userId ? sessionStorage.getItem(`majiscope:report-list:${userId}`) : null
+      const savedUrl = saved ? JSON.parse(saved)?.url : null
+      if (typeof savedUrl === "string" && (savedUrl === target || savedUrl.startsWith(`${target}?`))) target = savedUrl
+    } catch {
+      // Use the default reports page when session storage is unavailable.
+    }
+    router.push(target)
+  }
+
   const params = useParams<{ reportId: string }>()
   const reportId = Array.isArray(params?.reportId) ? params.reportId[0] : params?.reportId
 
@@ -342,6 +356,7 @@ export default function ReportDetailPage() {
   }, [currentUser, isAdmin, isUtility, isDMA, reports])
 
   const report = scopedReports.find((item) => item.id === reportId || item.trackingId === reportId) ?? directReport
+  const canRoute = isAdmin || Boolean(isUtility && report?.utilityId && report.utilityId === currentUser?.utilityId && !report.dmaId)
   const reportRecordId = report?.id ?? null
   const slaMeta = report ? getSlaMeta(report) : null
   const latestWorkflowNote = report?.notes?.trim() || null
@@ -526,7 +541,7 @@ export default function ReportDetailPage() {
       toast.error("Your account has no utility scope configured.")
       return
     }
-    if (!isAdmin && !isUtility) {
+    if (!canRoute) {
       toast.error("Only admin and utility managers can update report geography.")
       return
     }
@@ -542,6 +557,7 @@ export default function ReportDetailPage() {
     setIsSubmitting(true)
     try {
       await updateReport(report.id, {
+        expectedRoute: { utilityId: report.utilityId || null, dmaId: report.dmaId || null },
         utilityId: nextUtilityId,
         dmaId: nextDMAId,
       })
@@ -551,7 +567,13 @@ export default function ReportDetailPage() {
       await loadActivityLogs()
     } catch (error) {
       console.error("Error resolving report location:", error)
-      toast.error("Failed to update report location routing")
+      toast.error(error instanceof Error ? error.message : "Failed to update report location routing")
+      setResolveLocationOpen(false)
+      apiClient.invalidateCache("/reports")
+      const refreshed = await apiClient.get<Report>(`/reports/${report.id}`)
+      if (refreshed.success && refreshed.data) setDirectReport(transformKeys(refreshed.data) as Report)
+      await fetchReports({ utilityId: currentUser?.utilityId ?? undefined })
+      await loadActivityLogs()
     } finally {
       setIsSubmitting(false)
     }
@@ -642,7 +664,7 @@ export default function ReportDetailPage() {
   if (!report && checkingMissingReport) {
     return (
       <div className="flex flex-col gap-6">
-        <Button variant="outline" onClick={() => router.push("/dashboard/reports")} className="w-fit rounded-xl">
+        <Button variant="outline" onClick={returnToReports} className="w-fit rounded-xl">
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Reports
         </Button>
@@ -659,7 +681,7 @@ export default function ReportDetailPage() {
   if (!report) {
     return (
       <div className="flex flex-col gap-6">
-        <Button variant="outline" onClick={() => router.push("/dashboard/reports")} className="w-fit rounded-xl">
+        <Button variant="outline" onClick={returnToReports} className="w-fit rounded-xl">
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Reports
         </Button>
@@ -705,7 +727,7 @@ export default function ReportDetailPage() {
     <div className="report-detail-page flex flex-col gap-5">
       <header className="report-detail-hero">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" onClick={() => router.push("/dashboard/reports")} className="report-detail-back -ml-2 rounded-xl">
+          <Button variant="ghost" onClick={returnToReports} className="report-detail-back -ml-2 rounded-xl">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Reports queue
           </Button>
@@ -717,11 +739,8 @@ export default function ReportDetailPage() {
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="report-detail-title">{report.trackingId}</h1>
               <PriorityBadge priority={report.priority} />
-              <ReportStatusBadge status={report.status} />
+              <ReportStatusBadge status={report.status} label={getReportWorkflow(report).label} />
             </div>
-            <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-600 sm:text-base">
-              {report.description || "No description was provided for this report item."}
-            </p>
           </div>
           <div className="flex max-w-xl flex-wrap gap-2 lg:justify-end">
             <ReportTypeBadge type={reportType} />
@@ -788,7 +807,16 @@ export default function ReportDetailPage() {
                 emptyMessage={repairMediaItems.length > 0 ? "No original reporter media is stored. Resolution evidence is available." : "No original report photos are attached."}
                 items={originalMediaItems}
                 onOpen={openMediaViewer}
-              />
+              >
+                <section aria-labelledby="reporter-description-title" className="mt-auto min-w-0 pt-4">
+                  <div className="rounded-xl border border-border bg-muted p-4 text-card-foreground">
+                    <h3 id="reporter-description-title" className="text-sm font-semibold">Reporter’s description</h3>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">
+                      {report.description?.trim() ? report.description : "No description provided."}
+                    </p>
+                  </div>
+                </section>
+              </MediaSection>
               <MediaSection
                 title="Resolution evidence"
                 description="Images and video submitted by the field team."
@@ -834,10 +862,10 @@ export default function ReportDetailPage() {
             <CardContent className="p-5 sm:p-6">
               <div className="report-detail-section-heading">
                 <ClipboardCheck className="report-detail-section-icon" />
-                <div><h2>Next action</h2><p>Available actions for your role.</p></div>
+                <div><h2>Next action</h2><p>{getReportWorkflow(report).next}</p></div>
               </div>
               <div className="mt-4 flex flex-col gap-2.5">
-                {(isAdmin || isUtility) && <Button variant="outline" onClick={openResolveLocation} className="report-detail-action">
+                {canRoute && <Button variant="outline" onClick={openResolveLocation} className="report-detail-action">
                   <MapPin className="mr-2 h-4 w-4" />{report.utilityId && report.dmaId ? "Adjust Utility / DMA" : "Resolve Utility / DMA"}
                 </Button>}
                 {isDMA && !report.teamName && <Button onClick={openAssign} className="report-detail-action report-detail-action-primary">
@@ -891,7 +919,7 @@ export default function ReportDetailPage() {
       </div>
 
       <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
-        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-slate-200/50 bg-white/95 shadow-2xl shadow-slate-200/50 backdrop-blur-xl">
+        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-border bg-card text-card-foreground shadow-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <ClipboardCheck className="h-5 w-5 text-amber-600" />
@@ -900,9 +928,9 @@ export default function ReportDetailPage() {
             <DialogDescription>Select the team that should handle this report item.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-5 overflow-y-auto py-4 pr-1">
-            <div className="rounded-xl border border-rose-200/80 bg-rose-50/60 p-4">
-              <p className="font-sans text-sm font-extrabold tracking-[0.04em] text-slate-800">{report.trackingId}</p>
-              <p className="mt-1 line-clamp-2 text-sm text-slate-500">{report.description || "No description"}</p>
+            <div className="rounded-xl border border-border bg-muted p-4">
+              <p className="font-sans text-sm font-extrabold tracking-[0.04em] text-card-foreground">{report.trackingId}</p>
+              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{report.description || "No description"}</p>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -911,7 +939,7 @@ export default function ReportDetailPage() {
                 value={assignTeamId}
                 onValueChange={setAssignTeamId}
               >
-                <SelectTrigger className="h-11 rounded-xl border-slate-200/80 bg-slate-50/80">
+                <SelectTrigger className="h-11 rounded-xl border-input bg-background">
                   <SelectValue placeholder="Select team" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-lg shadow-slate-200/50">
@@ -948,7 +976,7 @@ export default function ReportDetailPage() {
       </Dialog>
 
       <Dialog open={resolveLocationOpen} onOpenChange={setResolveLocationOpen}>
-        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-slate-200/50 bg-white/95 shadow-2xl shadow-slate-200/50 backdrop-blur-xl">
+        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-border bg-card text-card-foreground shadow-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <MapPin className="h-5 w-5 text-cyan-600" />
@@ -959,12 +987,15 @@ export default function ReportDetailPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-5 overflow-y-auto py-4 pr-1">
-            <div className="rounded-xl border border-cyan-200/80 bg-cyan-50/60 p-4">
-              <p className="font-sans text-sm font-extrabold tracking-[0.04em] text-slate-800">{report.trackingId}</p>
-              <p className="mt-1 line-clamp-2 text-sm text-slate-500">{report.description || "No description"}</p>
+            <div className="rounded-xl border border-border bg-muted p-4">
+              <p className="font-sans text-sm font-extrabold tracking-[0.04em] text-card-foreground">{report.trackingId}</p>
+              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{report.description || "No description"}</p>
               <p className="mt-2 text-xs text-slate-500">{getReportLocationLabel(report)}</p>
             </div>
 
+            {isAdmin && report.dmaId && resolveDMAId !== report.dmaId && report.teamId && (
+              <p role="status" className="text-sm text-foreground">Changing the DMA removes the current team assignment ({report.teamName || "assigned team"}). Active work returns to the assignment queue.</p>
+            )}
             {!isUtility && (
               <div className="flex flex-col gap-2">
                 <Label className="text-sm font-medium text-slate-700">Utility / Region</Label>
@@ -976,7 +1007,7 @@ export default function ReportDetailPage() {
                     setResolveDMAId("")
                   }}
                 >
-                  <SelectTrigger className="h-11 rounded-xl border-slate-200/80 bg-slate-50/80">
+                  <SelectTrigger className="h-11 rounded-xl border-input bg-background">
                     <SelectValue placeholder="Select utility" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-lg shadow-slate-200/50">
@@ -999,7 +1030,7 @@ export default function ReportDetailPage() {
                 value={resolveDMAId || "__none__"}
                 onValueChange={(value) => setResolveDMAId(value === "__none__" ? "" : value)}
               >
-                <SelectTrigger className="h-11 rounded-xl border-slate-200/80 bg-slate-50/80">
+                <SelectTrigger className="h-11 rounded-xl border-input bg-background">
                   <SelectValue placeholder="Select DMA" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-lg shadow-slate-200/50">
@@ -1019,7 +1050,7 @@ export default function ReportDetailPage() {
             <Button variant="outline" onClick={() => setResolveLocationOpen(false)} className="rounded-xl">Cancel</Button>
             <Button
               onClick={handleResolveLocation}
-              disabled={isSubmitting}
+              disabled={isSubmitting || (isUtility && !resolveDMAId)}
               className="rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25 hover:from-cyan-600 hover:to-blue-700"
             >
               {isSubmitting ? (
@@ -1045,7 +1076,7 @@ export default function ReportDetailPage() {
           if (!open) setApproveComment("")
         }}
       >
-        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-slate-200/50 bg-white/95 shadow-2xl shadow-slate-200/50 backdrop-blur-xl">
+        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-border bg-card text-card-foreground shadow-xl">
           <DialogHeader>
             <DialogTitle className="text-xl">Approve Resolution</DialogTitle>
             <DialogDescription>
@@ -1093,7 +1124,7 @@ export default function ReportDetailPage() {
           if (!open) setRejectReason("")
         }}
       >
-        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-slate-200/50 bg-white/95 shadow-2xl shadow-slate-200/50 backdrop-blur-xl">
+        <DialogContent className="sm:max-w-md max-h-[85vh] flex flex-col overflow-hidden rounded-2xl border-border bg-card text-card-foreground shadow-xl">
           <DialogHeader>
             <DialogTitle className="text-xl">Reject Resolution</DialogTitle>
             <DialogDescription>
@@ -1227,8 +1258,8 @@ function DetailCard({
     <div className="report-detail-owner-row flex items-center gap-3 py-3">
       <div className="report-detail-fact-icon shrink-0">{icon}</div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-slate-500">{label}</p>
-        <p className="break-words text-sm font-semibold leading-snug text-slate-800">{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="break-words text-sm font-semibold leading-snug text-card-foreground">{value}</p>
       </div>
     </div>
   )
@@ -1250,6 +1281,7 @@ function MediaSection({
   emptyMessage,
   items,
   onOpen,
+  children,
 }: {
   title: string
   description: string
@@ -1257,14 +1289,15 @@ function MediaSection({
   emptyMessage: string
   items: MediaItem[]
   onOpen: (item: MediaItem) => void
+  children?: React.ReactNode
 }) {
   return (
-    <div className="report-detail-media-section">
+    <div className="report-detail-media-section flex min-w-0 flex-col">
       <div className="flex items-center gap-2">
         <div className="shrink-0">{icon}</div>
         <div>
           <p className="text-sm font-semibold text-slate-800">{title}</p>
-          <p className="text-xs text-slate-500">{description}</p>
+          <p className="text-xs text-muted-foreground">{description}</p>
         </div>
       </div>
 
@@ -1300,7 +1333,7 @@ function MediaSection({
                 <div className="space-y-2 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-sm font-medium text-slate-700">{item.label || "Reporter Media"}</p>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                    <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-secondary-foreground">
                       {isVideoMedia(item.uri) ? "Video" : "Image"}
                     </span>
                   </div>
@@ -1311,10 +1344,11 @@ function MediaSection({
           ))}
         </div>
       ) : (
-        <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-sm text-slate-500">
+        <div className="mt-4 rounded-xl border border-dashed border-border bg-muted px-4 py-6 text-sm text-muted-foreground">
           {emptyMessage}
         </div>
       )}
+      {children}
     </div>
   )
 }

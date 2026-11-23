@@ -22,6 +22,7 @@ export interface ApiResponse<T = any> {
   success: boolean;
   data?: T;
   error?: string;
+  status?: number;
   code?: string;
   details?: any;
 }
@@ -309,6 +310,7 @@ class ApiClient {
           if (!response.ok) {
             return {
               success: false,
+              status: response.status,
               error: data.error || data.detail || `HTTP ${response.status}`,
               code: data.code,
               details: data.details,

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { useAuthStore } from "@/store/auth-store"
-import { getUtilityInfrastructureAsset, useDataStore } from "@/store/data-store"
+import { EMPTY_MAP_OVERVIEW, getUtilityInfrastructureAsset, useDataStore } from "@/store/data-store"
 import { OperationsMap } from "@/components/maps/operations-map"
 import {
   Select,
@@ -390,7 +390,8 @@ export default function MapPage() {
   const {
     utilities,
     dmas,
-    reports,
+    mapOverviewReports,
+    mapOverviewOwner,
     teams,
     engineers,
     fetchUtilities,
@@ -398,8 +399,9 @@ export default function MapPage() {
     fetchTeams,
     fetchEngineers,
     fetchReportsForMap,
-    reportsListTotal,
+    mapOverviewTotal: reportsListTotal,
   } = useDataStore()
+  const reports = mapOverviewOwner === currentUser?.id ? mapOverviewReports : EMPTY_MAP_OVERVIEW
 
   const [loading, setLoading] = useState(true)
   const [basemap, setBasemap] = useState<"street" | "satellite">("satellite")
@@ -1065,8 +1067,8 @@ export default function MapPage() {
             regionName: report.regionName,
             districtName: report.districtName,
             address: report.address,
-            reporterName: report.reporterName,
           }))}
+          markerScope={{ utilityId: selectedUtilityId === "all" ? undefined : selectedUtilityId, dmaId: selectedDMAId === "all" ? undefined : selectedDMAId }}
           center={mapCenter}
           boundaryGeojson={activeDMA?.boundaryGeojson ?? null}
           networkPreviewUrl={activeNetworkPreviewUrl}

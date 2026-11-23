@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { WaterStatusPill } from "@/components/water-level/status-pill"
+import { MeasuredCondition, ReadingFreshness } from "@/components/water-level/reading-status"
 import { useAuthStore } from "@/store/auth-store"
 import { useDataStore } from "@/store/data-store"
 
@@ -76,17 +76,17 @@ export default function WaterSourceSensorDataPage() {
         onAction={() => router.push("/dashboard/sensor-data")}
       />
       {!canView ? (
-        <Card><CardContent className="py-14 text-center text-sm text-slate-500">Access restricted.</CardContent></Card>
+        <Card><CardContent className="py-14 text-center text-sm text-muted-foreground">Access restricted.</CardContent></Card>
       ) : groups.length === 0 ? (
-        <Card><CardContent className="py-14 text-center text-sm text-slate-500">
+        <Card><CardContent className="py-14 text-center text-sm text-muted-foreground">
           No water sources are available yet. Upload a water-sources GeoPackage from Utility Infrastructure.
         </CardContent></Card>
       ) : (
         <>
-        <div className="grid gap-3 rounded-xl border bg-white p-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground md:grid-cols-2 xl:grid-cols-4">
           <label className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, DMA, or utility" className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input aria-label="Search water sources" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, DMA, or utility" className="h-10 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
           <Select value={utilityFilter || "__all_utilities__"} onValueChange={(value) => { setUtilityFilter(value === "__all_utilities__" ? "" : value); setDmaFilter("") }}>
             <SelectTrigger aria-label="Filter water sources by utility" className="h-10 rounded-xl px-3 text-sm"><SelectValue placeholder="All utilities" /></SelectTrigger>
@@ -104,7 +104,7 @@ export default function WaterSourceSensorDataPage() {
           </Select>
         </div>
         {filteredGroups.length === 0 ? (
-          <Card><CardContent className="py-12 text-center text-sm text-slate-500">No water sources match these filters.</CardContent></Card>
+          <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No water sources match these filters.</CardContent></Card>
         ) : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredGroups.map(({ source, sourceSensors, latest }) => {
             const reading = latest?.lastReading
@@ -117,39 +117,41 @@ export default function WaterSourceSensorDataPage() {
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") router.push(`/dashboard/sensor-data/water-sources/${source.id}`)
                 }}
-                className="cursor-pointer transition hover:-translate-y-0.5 hover:shadow-md"
+                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-shadow hover:shadow-md"
               >
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="truncate font-semibold text-slate-900">{source.name || source.sourceKey}</h2>
-                      <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                      <h2 className="truncate font-semibold text-foreground">{source.name || source.sourceKey}</h2>
+                      <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                         <MapPin className="h-3.5 w-3.5" />
                         {source.dmaId ? dmas.find((dma) => dma.id === source.dmaId)?.name || "Unassigned DMA" : "Unassigned DMA"}
                       </p>
-                      <p className="mt-1 text-xs capitalize text-slate-500">{source.sourceType?.replaceAll("_", " ") || "Water source"}</p>
+                      <p className="mt-1 text-xs capitalize text-muted-foreground">{source.sourceType?.replaceAll("_", " ") || "Water source"}</p>
                     </div>
                     <span className="rounded-xl bg-sky-50 p-2.5 text-sky-700"><Waves className="h-5 w-5" /></span>
                   </div>
                   <div className="mt-5 flex items-end justify-between gap-3">
                     <div>
-                      <p className="text-xs text-slate-500">Installed sensors</p>
-                      <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-800">
+                      <p className="text-xs text-muted-foreground">Installed sensors</p>
+                      <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
                         <Activity className="h-4 w-4 text-cyan-600" /> {source.activeSensorCount} active · {sourceSensors.length} total
                       </p>
                     </div>
                     <div className="text-right">
                       {reading ? (
                         <>
-                          <WaterStatusPill status={latest?.status ?? "inactive"} />
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="text-xs text-muted-foreground">Last reading</p>
+                          <MeasuredCondition status={reading.status} />
+                          {latest && <div className="mt-1"><ReadingFreshness sensor={latest} /></div>}
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {reading.category === "water_quality"
                               ? `${Object.keys(reading.parameters ?? {}).length} quality parameters`
                               : `Depth ${reading.depthM?.toFixed(2) ?? "—"} m`}
                           </p>
                         </>
                       ) : (
-                        <p className="flex items-center gap-1 text-xs text-slate-400"><Droplets className="h-3.5 w-3.5" /> No readings yet</p>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><Droplets className="h-3.5 w-3.5" /> No readings yet</p>
                       )}
                     </div>
                   </div>

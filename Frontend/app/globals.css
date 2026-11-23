@@ -1897,8 +1897,8 @@ html.dark .dashboard-content-area .content-table-row:hover { background: #20313e
   color: #eef4f7 !important;
 }
 
-/* Shared MajiScope workspace: use the approved mineral blue-gray surfaces on every page. */
-html[data-dashboard-content-theme="active"] main.dashboard-content-area {
+/* Light workspace surfaces. Dark mode inherits the dark dashboard tokens. */
+html:not(.dark)[data-dashboard-content-theme="active"] main.dashboard-content-area {
   --card: 210 17% 82%;
   --card-foreground: 204 28% 16%;
   --popover: 210 17% 84%;
@@ -2205,6 +2205,19 @@ html.dark main.dashboard-content-area .content-metric-grid > .content-panel-card
 .dark .reports-data-table tbody tr:nth-child(even) { background: rgb(174 196 211 / 0.035); }
 .dark .reports-data-table tbody tr:hover { background: rgb(116 199 215 / 0.075); }
 .reports-cell-truncate { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 768px) {
+  .reports-data-table.sensor-management-table { min-width: 72rem; }
+}
+
+.sensor-management-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sensor-management-table .sensor-category-badge {
+  white-space: nowrap;
+}
 
 @media (max-width: 767px) {
   .reports-table-container > div { overflow: visible; }
@@ -2866,6 +2879,23 @@ html.dark[data-dashboard-content-theme="active"] [data-radix-portal] .dashboard-
 .report-detail-action-danger { border-color: #b88787 !important; background: rgb(151 82 82 / 0.08) !important; color: #895252 !important; }
 .report-detail-action-danger:hover { background: rgb(151 82 82 / 0.15) !important; }
 .report-detail-empty { border-radius: 0.85rem; background: rgb(255 255 255 / 0.13); padding: 0.9rem; color: #71879a; font-size: 0.82rem; line-height: 1.5; }
+
+.hydraulic-comparison-page .recharts-cartesian-axis-tick-value {
+  fill: var(--chart-axis-text);
+}
+
+.hydraulic-comparison-page :is(.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line) {
+  stroke: var(--dashboard-chart-axis);
+}
+
+.hydraulic-comparison-page .recharts-legend-item-text,
+.hydraulic-comparison-page .recharts-tooltip-item {
+  color: var(--dashboard-chart-text) !important;
+}
+
+.hydraulic-comparison-page rect.recharts-tooltip-cursor {
+  fill: var(--dashboard-chart-grid);
+}
 
 .dark .report-detail-hero,
 .dark .report-detail-panel {
@@ -4367,6 +4397,7 @@ html.dark .hydraulic-heat-map-legend .text-slate-700 {
 .sensor-level-table-tools input,
 .sensor-level-table-tools select,
 .sensor-level-history-footer select { padding: 0 11px; }
+.sensor-level-table-tools .sensor-level-search input { padding-inline-start: 36px; }
 .sensor-level-table-tools button { padding: 0 13px; font-weight: 650; }
 /* Radix filter triggers (status + rows-per-page) mirror the native filter
    fields: same global surface, border and sizing. Their popup is rendered in
@@ -4490,4 +4521,19 @@ html.dark .sensor-level-empty { color: #9aadb8 !important; }
   .sensor-level-history-heading { align-items: flex-start; padding: 15px; }
   .sensor-level-table-tools { padding: 12px; }
   .sensor-level-history-footer { padding: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storage-facility-detail-card,
+  .storage-facility-detail-card__surface,
+  .storage-facility-detail-card__surface::before,
+  .storage-facility-detail-card__action {
+    transition: none;
+  }
+
+  .storage-facility-detail-card:hover,
+  .storage-facility-detail-card:hover .storage-facility-detail-card__surface,
+  .storage-facility-detail-card:hover .storage-facility-detail-card__action {
+    transform: none;
+  }
 }

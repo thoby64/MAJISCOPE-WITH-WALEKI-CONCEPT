@@ -1,5 +1,6 @@
 "use client"
 
+import { getReportWorkflow, REPORT_QUEUE_LABELS } from "@/lib/report-workflow"
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -15,6 +16,7 @@ import {
 import { toast } from "sonner"
 
 import { useAuthStore } from "@/store/auth-store"
+import { apiClient } from "@/lib/api-client"
 import { useDataStore, type Report } from "@/store/data-store"
 import { PriorityBadge, ReportStatusBadge } from "@/components/shared/status-badge"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
@@ -97,7 +99,7 @@ function RoutingQueueTable({
                 <p className="reports-cell-truncate" title={report.regionName || "Region not captured"}>{report.regionName || "Region not captured"}</p>
                 <p className="reports-cell-truncate text-xs text-slate-500" title={report.districtName || "District not captured"}>{report.districtName || "District not captured"}</p>
               </TableCell>
-              <TableCell data-label="Status"><ReportStatusBadge status={report.status} /></TableCell>
+              <TableCell data-label="Status"><ReportStatusBadge status={report.status} label={getReportWorkflow(report).label} /></TableCell>
               <TableCell data-label="Reported" className="whitespace-nowrap">{formatTanzaniaDateTime(report.createdAt)}</TableCell>
               <TableCell data-label="Actions" className="text-right">
                 <div className="flex justify-end gap-2">
@@ -116,10 +118,11 @@ function RoutingQueueTable({
 export default function LocationRoutingPage() {
   const router = useRouter()
   const { currentUser } = useAuthStore()
-  const { reports, utilities, dmas, fetchReports, fetchUtilities, fetchDMAs, updateReport } = useDataStore()
+  const { reports, reportsListTotal, utilities, dmas, fetchReports, fetchUtilities, fetchDMAs, updateReport } = useDataStore()
 
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [appliedSearch, setAppliedSearch] = useState("")
   const [resolveOpen, setResolveOpen] = useState(false)
   const [selectedReport, setSelectedReport] = useState<Report | null>(null)
   const [resolveUtilityId, setResolveUtilityId] = useState("")
@@ -127,36 +130,26 @@ export default function LocationRoutingPage() {
   const [isSaving, setIsSaving] = useState(false)
 
   const isAdmin = currentUser?.role === "admin"
+  const utilityId = currentUser?.role === "utility_manager" ? currentUser.utilityId : undefined
+  const canRoute = isAdmin || Boolean(utilityId)
+  const [page, setPage] = useState(0)
+  const pageSize = 50
+  const filters = useMemo(() => ({
+    utilityId: utilityId ?? undefined, needsRouting: true, search: appliedSearch,
+    skip: page * pageSize, limit: pageSize,
+  }), [utilityId, appliedSearch, page])
 
   useEffect(() => {
     async function loadData() {
-      setLoading(true)
-      await Promise.all([fetchReports(), fetchUtilities(), fetchDMAs()])
+      if (canRoute) await Promise.all([fetchReports(filters), fetchUtilities(), fetchDMAs(utilityId ?? undefined)])
       setLoading(false)
     }
     void loadData()
-  }, [fetchReports, fetchUtilities, fetchDMAs])
+  }, [canRoute, filters, utilityId, fetchReports, fetchUtilities, fetchDMAs])
 
-  const routedReports = useMemo(() => {
-    return reports
-      .filter((report) => !report.utilityId || !report.dmaId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  }, [reports])
-
-  const filteredReports = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return routedReports
-
-    return routedReports.filter((report) =>
-      report.trackingId.toLowerCase().includes(query) ||
-      report.description.toLowerCase().includes(query) ||
-      (report.address?.toLowerCase() || "").includes(query) ||
-      (report.regionName?.toLowerCase() || "").includes(query) ||
-      (report.districtName?.toLowerCase() || "").includes(query) ||
-      (report.utilityName?.toLowerCase() || "").includes(query) ||
-      (report.dmaName?.toLowerCase() || "").includes(query)
-    )
-  }, [routedReports, search])
+  const filteredReports = reports.filter((report) =>
+    !report.dmaId && report.utilityId === utilityId || isAdmin && (!report.utilityId || !report.dmaId)
+  )
 
   const unassignedUtilityReports = filteredReports.filter((report) => !report.utilityId)
   const unassignedDMAReports = filteredReports.filter((report) => report.utilityId && !report.dmaId)
@@ -179,23 +172,29 @@ export default function LocationRoutingPage() {
     setIsSaving(true)
     try {
       await updateReport(selectedReport.id, {
+        expectedRoute: { utilityId: selectedReport.utilityId || null, dmaId: selectedReport.dmaId || null },
         utilityId: resolveUtilityId || null,
         dmaId: resolveDMAId || null,
       })
       toast.success(`Routing updated for ${selectedReport.trackingId}`)
+      if (page > 0 && filteredReports.length === 1) setPage(page - 1)
+      else await fetchReports(filters)
       setResolveOpen(false)
       setSelectedReport(null)
       setResolveUtilityId("")
       setResolveDMAId("")
     } catch (error) {
       console.error("Failed to update routing", error)
-      toast.error("Failed to save report routing")
+      toast.error(error instanceof Error ? error.message : "Failed to save report routing")
+      apiClient.invalidateCache("/reports")
+      setResolveOpen(false)
+      await fetchReports(filters)
     } finally {
       setIsSaving(false)
     }
   }
 
-  if (!isAdmin) {
+  if (!canRoute) {
     return (
       <div className="flex flex-col gap-6">
         <div>
@@ -203,7 +202,7 @@ export default function LocationRoutingPage() {
             <Route className="h-7 w-7 text-cyan-600" />
             Location Routing
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Only administrators can route reports with missing utility or DMA assignments.</p>
+          <p className="mt-1 text-sm text-slate-500">Routing is available to administrators and managers with a utility assigned.</p>
         </div>
         <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20">
           <CardContent className="py-16 text-center">
@@ -252,37 +251,39 @@ export default function LocationRoutingPage() {
               Location Routing
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-              Review report items with missing regional utility or district DMA placement and assign them from one admin queue.
+              Review reports that still need a utility or DMA.
             </p>
           </div>
           <div className="rounded-2xl border border-cyan-200/70 bg-cyan-50/60 px-4 py-3 text-sm text-cyan-800">
-            <span className="font-semibold">{filteredReports.length}</span> reports waiting for routing
+            <span className="font-semibold">{reportsListTotal ?? filteredReports.length}</span> reports waiting for routing
           </div>
         </div>
       </div>
 
       <div className="content-metric-grid grid grid-cols-1 gap-3 md:grid-cols-3">
-        <SummaryMetricCard label="Needs Utility" value={unassignedUtilityReports.length} icon={Globe2} tone="blue" />
-        <SummaryMetricCard label="Needs DMA" value={unassignedDMAReports.length} icon={MapPin} tone="amber" />
-        <SummaryMetricCard label="Routing Queue" value={filteredReports.length} icon={Route} tone="slate" />
+        {isAdmin && <SummaryMetricCard label="Needs utility on this page" value={unassignedUtilityReports.length} icon={Globe2} tone="blue" />}
+        <SummaryMetricCard label="Needs DMA on this page" value={unassignedDMAReports.length} icon={MapPin} tone="amber" />
+        <SummaryMetricCard label="Routing queue" value={reportsListTotal ?? filteredReports.length} icon={Route} tone="slate" />
       </div>
 
       <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20">
         <CardContent className="p-5">
-          <div className="relative">
+          <form className="relative flex gap-2" onSubmit={(event) => { event.preventDefault(); setPage(0); setAppliedSearch(search.trim()) }}>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search routing queue"
               placeholder="Search tracking ID, location hint, utility, DMA, or description..."
               className="h-11 rounded-xl pl-10"
             />
-          </div>
+            <Button type="submit" variant="outline" className="h-11">Search</Button>
+          </form>
         </CardContent>
       </Card>
 
       <div className="space-y-6">
-        <section className="space-y-4">
+        {isAdmin && <section className="space-y-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
               <Globe2 className="h-5 w-5 text-sky-600" />
@@ -300,13 +301,13 @@ export default function LocationRoutingPage() {
               </CardContent>
             </Card>
           )}
-        </section>
+        </section>}
 
         <section className="space-y-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
               <MapPin className="h-5 w-5 text-emerald-600" />
-              Unassigned DMA
+              {REPORT_QUEUE_LABELS.dmaRouting}
             </h2>
             <p className="text-sm text-slate-500">Reports that already know the utility but still need the correct district DMA.</p>
           </div>
@@ -321,6 +322,12 @@ export default function LocationRoutingPage() {
             </Card>
           )}
         </section>
+      </div>
+
+      <div className="flex items-center justify-end gap-3">
+        <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+        <span className="text-sm text-muted-foreground">Page {page + 1}</span>
+        <Button variant="outline" disabled={(page + 1) * pageSize >= (reportsListTotal ?? 0)} onClick={() => setPage(page + 1)}>Next</Button>
       </div>
 
       <Dialog
@@ -356,6 +363,7 @@ export default function LocationRoutingPage() {
               <div className="space-y-2">
                 <Label className="text-sm font-medium text-slate-700">Utility / Region</Label>
                 <Select
+                  disabled={!isAdmin}
                   value={resolveUtilityId || "__none__"}
                   onValueChange={(value) => {
                     const nextValue = value === "__none__" ? "" : value
@@ -409,7 +417,7 @@ export default function LocationRoutingPage() {
             </Button>
             <Button
               onClick={handleSaveResolution}
-              disabled={isSaving}
+              disabled={isSaving || (!isAdmin && !resolveDMAId)}
               className="rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20 hover:from-cyan-600 hover:to-blue-700"
             >
               {isSaving ? (

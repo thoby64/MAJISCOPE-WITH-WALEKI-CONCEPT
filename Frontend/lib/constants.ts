@@ -124,7 +124,7 @@ export const NAV_ITEMS: NavItem[] = [
     title: "Location Routing",
     href: "/dashboard/location-routing",
     icon: Route,
-    roles: ["admin"],
+    roles: ["admin", "utility_manager"],
   },
   {
     title: "Notifications",

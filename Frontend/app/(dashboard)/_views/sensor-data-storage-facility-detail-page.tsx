@@ -9,6 +9,7 @@ import { useDataStore, type SensorCategory, type SensorSnap, type StorageFacilit
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { MeasuredCondition, ReadingFreshness } from "@/components/water-level/reading-status"
 import { WaterStatusPill } from "@/components/water-level/status-pill"
 import { formatTanzaniaDateTime } from "@/lib/date-time"
 import { cn } from "@/lib/utils"
@@ -289,7 +290,7 @@ export default function WaterLevelStorageFacilityDetailPage() {
             <span className="storage-facility-detail-heading__icon"><Droplets aria-hidden="true" /></span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-bold text-slate-800">{assetName}</h1>
+                <h1 className="text-2xl font-semibold tracking-tight text-foreground">{assetName}</h1>
                 {asset && <WaterStatusPill status={asset.status} />}
               </div>
               <p className="text-sm text-slate-500">
@@ -300,7 +301,7 @@ export default function WaterLevelStorageFacilityDetailPage() {
         </div>
 
         {assetSensors.length === 0 ? (
-          <Card className="border-slate-200/70 bg-white shadow-sm">
+          <Card className="border-border bg-card shadow-sm">
             <CardContent className="py-16 text-center">
               <div className="flex flex-col items-center gap-4">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100">
@@ -328,13 +329,13 @@ export default function WaterLevelStorageFacilityDetailPage() {
                   }))
                 : [
                     ...(lr?.waterLevelM != null ? [{ label: "Water level", value: `${Number(lr.waterLevelM).toLocaleString(undefined, { maximumFractionDigits: 2 })} m`, icon: Waves, symbol: undefined }] : []),
-                    ...(lr?.status ? [{ label: "Reading status", value: lr.status.replace(/[_-]/g, " "), icon: Activity, symbol: undefined }] : []),
+                    
                   ]
               return (
                 <button
                   key={sensor.id}
                   onClick={() => router.push(`${assetBasePath}?sensor=${sensor.id}`)}
-                  className="storage-facility-detail-card group text-left"
+                  className="storage-facility-detail-card group rounded-xl text-left focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Card className="storage-facility-detail-card__surface">
                     <CardContent className="storage-facility-detail-card__content">
@@ -346,7 +347,7 @@ export default function WaterLevelStorageFacilityDetailPage() {
                             <span className="storage-facility-detail-card__device">{sensor.deviceId}</span>
                           </div>
                         </div>
-                        <WaterStatusPill status={sensor.status || (sensor.activated ? "active" : "inactive")} />
+                        <MeasuredCondition status={lr?.status} />
                       </div>
 
                       {metrics.length > 0 ? (
@@ -377,7 +378,7 @@ export default function WaterLevelStorageFacilityDetailPage() {
                       )}
 
                       <div className="storage-facility-detail-card__meta">
-                        <span className="storage-facility-detail-card__freshness"><Calendar aria-hidden="true" /><span>{lr ? `Last reported ${formatTanzaniaDateTime(lr.occurredAt)}` : "Awaiting first reading"}</span></span>
+                        <ReadingFreshness sensor={sensor} />
                         <span className="storage-facility-detail-card__device-state"><i aria-hidden="true" />{sensor.activated ? "Device active" : "Device inactive"}</span>
                       </div>
 
@@ -391,7 +392,7 @@ export default function WaterLevelStorageFacilityDetailPage() {
         )}
 
         {asset?.latitude != null && asset?.longitude != null && (
-          <Card className="border-slate-200/70 bg-white shadow-sm">
+          <Card className="border-border bg-card shadow-sm">
             <CardContent className="p-5">
               <div className="flex items-center gap-2 text-sm text-slate-600 font-mono">
                 <MapPin className="h-4 w-4 shrink-0 text-cyan-600" />
@@ -418,7 +419,7 @@ export default function WaterLevelStorageFacilityDetailPage() {
           <ArrowLeft className="mr-1.5 h-4 w-4" />
           Back to sensors
         </Button>
-        <Card className="border-slate-200/70 bg-white shadow-sm">
+        <Card className="border-border bg-card shadow-sm">
           <CardContent className="py-16 text-center text-sm text-slate-500">
             Sensor not found on this {assetNoun}.
           </CardContent>
@@ -493,7 +494,6 @@ function WaterLevelReadingsView({
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(TABLE_PAGE_SIZE_DEFAULT)
   const latest = sensor.lastReading ?? null
-  const status = latest?.status ?? sensor.status ?? "inactive"
   const storageFacilityLength = storageFacilityLengthFor(sensor, lengthOverride)
   const h1 = Number(sensor.config?.h1M ?? sensor.config?.h1_m) || 0
   const depthDefault = Number(sensor.config?.depthM ?? sensor.config?.depth_m) || 0
@@ -501,7 +501,6 @@ function WaterLevelReadingsView({
   const currentDepth = latest?.depthM ?? (depthDefault || null)
   const capacity = storageFacilityLength > 0 ? storageFacilityLength : null
   const fillPercent = capacity && currentHeight != null ? Math.max(0, Math.min(100, (currentHeight / capacity) * 100)) : null
-  const lastReadingLabel = latest ? formatTanzaniaDateTime(latest.occurredAt) : "No readings yet"
   const coordsLabel =
     asset?.latitude != null && asset?.longitude != null
       ? `${asset.latitude.toFixed(6)}°, ${asset.longitude.toFixed(6)}°`
@@ -615,22 +614,22 @@ function WaterLevelReadingsView({
       </div>
 
       {/* Facility identity banner */}
-      <Card className="border-slate-200/70 bg-white shadow-sm">
+      <Card className="border-border bg-card shadow-sm">
         <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 sm:p-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-muted text-primary">
               <Droplets className="h-5 w-5" />
             </span>
-            <strong className="min-w-0 truncate text-slate-900" title={assetName}>
+            <strong className="min-w-0 truncate text-foreground" title={assetName}>
               {assetName}
             </strong>
-            <WaterStatusPill status={status} />
+            <MeasuredCondition status={latest?.status} />
           </div>
           <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
           <div className="flex items-center gap-2 text-sm text-slate-600">
             <SensorIcon className="h-4 w-4 shrink-0 text-cyan-600" />
             <span>Sensor ID:</span>
-            <strong className="font-mono font-semibold text-slate-800">{sensor.deviceId}</strong>
+            <strong className="font-mono font-semibold text-foreground">{sensor.deviceId}</strong>
           </div>
           <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
           <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -639,9 +638,7 @@ function WaterLevelReadingsView({
           </div>
           <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
           <div className="flex items-center gap-2 text-sm text-slate-600">
-            <Calendar className="h-4 w-4 shrink-0 text-cyan-600" />
-            <span>Last reading:</span>
-            <strong className="font-semibold text-slate-800">{lastReadingLabel}</strong>
+            <ReadingFreshness sensor={sensor} />
           </div>
         </CardContent>
       </Card>
@@ -753,7 +750,7 @@ function WaterLevelReadingsView({
         <CardContent className="sensor-level-history-content p-0">
           <div className="sensor-level-history-heading">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-primary">
                 <Database className="h-5 w-5" />
               </span>
               <div className="min-w-0">
@@ -853,7 +850,7 @@ function WaterLevelReadingsView({
                         <td>{feet == null ? "—" : `${feet.toFixed(2)}ft`}</td>
                         <td>{reading.h1M == null ? "—" : `${reading.h1M.toFixed(2)}m`}</td>
                         <td>{reading.depthM == null ? "—" : `${reading.depthM.toFixed(2)}m`}</td>
-                        <td><WaterStatusPill status={reading.status} /></td>
+                        <td><MeasuredCondition status={reading.status} showIcon={false} /></td>
                       </tr>
                     )
                   })}
@@ -967,9 +964,8 @@ function WaterQualityReadingsView({
   const [pageSize, setPageSize] = useState(TABLE_PAGE_SIZE_DEFAULT)
 
   const latest = sensor.lastReading ?? null
-  const status = latest?.status ?? sensor.status ?? "inactive"
+  const status = latest?.status ?? ""
   const latestParams = latest?.parameters ?? {}
-  const lastReadingLabel = latest ? formatTanzaniaDateTime(latest.occurredAt) : "No readings yet"
 
   // Normalise every key once: readings + latest may arrive camelCased
   // (temperatureC) while our maps are keyed snake_case (temperature_c).
@@ -1110,22 +1106,22 @@ function WaterQualityReadingsView({
       </div>
 
       {/* Facility identity banner */}
-      <Card className="border-slate-200/70 bg-white shadow-sm">
+      <Card className="border-border bg-card shadow-sm">
         <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 sm:p-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-muted text-primary">
               <Droplets className="h-5 w-5" />
             </span>
-            <strong className="min-w-0 truncate text-slate-900" title={assetName}>
+            <strong className="min-w-0 truncate text-foreground" title={assetName}>
               {assetName}
             </strong>
-            <WaterStatusPill status={status} />
+            <MeasuredCondition status={latest?.status} />
           </div>
           <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
           <div className="flex items-center gap-2 text-sm text-slate-600">
             <SensorIcon className="h-4 w-4 shrink-0 text-cyan-600" />
             <span>Sensor ID:</span>
-            <strong className="font-mono font-semibold text-slate-800">{sensor.deviceId}</strong>
+            <strong className="font-mono font-semibold text-foreground">{sensor.deviceId}</strong>
           </div>
           <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
           <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -1138,7 +1134,7 @@ function WaterQualityReadingsView({
       {/* Status alert — rendered only for warning/critical readings */}
       {showAlert && (
         <section
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3.5 sm:px-5"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 dark:border-amber-800 dark:bg-amber-950/30 py-3.5 sm:px-5"
           aria-label="Water quality alert"
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -1154,8 +1150,7 @@ function WaterQualityReadingsView({
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-amber-700" />
-              Last reading: <b className="font-semibold text-slate-800">{lastReadingLabel}</b>
+              <ReadingFreshness sensor={sensor} />
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Database className="h-4 w-4 text-amber-700" />
@@ -1168,7 +1163,7 @@ function WaterQualityReadingsView({
       {/* Latest readings grouped by parameter family */}
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-4" aria-label="Latest parameter readings">
         {paramGroups.length === 0 && (
-          <Card className="col-span-full border-slate-200/70 bg-white shadow-sm">
+          <Card className="col-span-full border-border bg-card shadow-sm">
             <CardContent className="py-10 text-center text-sm text-slate-500">
               No water-quality readings recorded for this sensor yet.
             </CardContent>
@@ -1222,11 +1217,11 @@ function WaterQualityReadingsView({
       </section>
 
       {/* Historical readings — full history, client-side pagination */}
-      <Card className="overflow-hidden border-slate-200/70 bg-white shadow-sm">
+      <Card className="overflow-hidden border-border bg-card shadow-sm">
         <CardContent className="p-0">
           <div className="sensor-level-history-heading">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-primary">
                 <Database className="h-5 w-5" />
               </span>
               <div className="min-w-0">
@@ -1298,8 +1293,8 @@ function WaterQualityReadingsView({
               <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-slate-100 [scrollbar-width:thin]">
                 <table className="w-full min-w-max text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
-                      <th className="sticky left-0 z-10 bg-white pb-3 pl-4 pr-4 font-medium whitespace-nowrap">
+                    <tr className="border-b border-border bg-secondary text-left text-xs text-secondary-foreground">
+                      <th className="sticky left-0 z-10 bg-secondary pb-3 pl-4 pr-4 font-medium whitespace-nowrap">
                         Time
                       </th>
                       {paramKeys.map((key) => {
@@ -1307,26 +1302,26 @@ function WaterQualityReadingsView({
                         return (
                           <th key={key} className="pb-3 pr-4 font-medium whitespace-nowrap">
                             {wqLabel(key)}
-                            {unit ? <span className="ml-1 font-normal text-slate-400">({unit})</span> : null}
+                            {unit ? <span className="ml-1 font-normal text-muted-foreground">({unit})</span> : null}
                           </th>
                         )
                       })}
-                      <th className="sticky right-0 z-10 bg-white pb-3 pl-4 pr-4 font-medium">Status</th>
+                      <th className="sticky right-0 z-10 bg-secondary pb-3 pl-4 pr-4 font-medium">Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pageRows.map((reading) => (
-                      <tr key={reading.readingId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/70">
-                        <td className="sticky left-0 z-10 bg-white py-3 pl-4 pr-4 whitespace-nowrap text-slate-600">
+                      <tr key={reading.readingId} className="border-b border-border bg-card last:border-0 hover:bg-secondary">
+                        <td className="sticky left-0 z-10 [background-color:inherit] py-3 pl-4 pr-4 whitespace-nowrap text-muted-foreground">
                           {formatTanzaniaDateTime(reading.occurredAt)}
                         </td>
                         {paramKeys.map((key) => (
-                          <td key={key} className="py-3 pr-4 whitespace-nowrap text-slate-700">
+                          <td key={key} className="py-3 pr-4 whitespace-nowrap text-card-foreground">
                             {paramValue(reading.parameters, key) ?? "—"}
                           </td>
                         ))}
-                        <td className="sticky right-0 z-10 bg-white py-3 pl-4 pr-4">
-                          <WaterStatusPill status={reading.status} />
+                        <td className="sticky right-0 z-10 [background-color:inherit] py-3 pl-4 pr-4">
+                          <MeasuredCondition status={reading.status} showIcon={false} />
                         </td>
                       </tr>
                     ))}

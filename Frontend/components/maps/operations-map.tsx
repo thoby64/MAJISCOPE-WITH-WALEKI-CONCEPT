@@ -10,6 +10,9 @@ import { InfrastructureIcon } from "@/components/icons/infrastructure-icon"
 import { getInfrastructureIconDef, infrastructureIconPathsHtml } from "@/lib/infrastructure-assets"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { apiClient } from "@/lib/api-client"
+import { useAuthStore } from "@/store/auth-store"
+import { transformKeys } from "@/lib/transform-data"
 import { cn } from "@/lib/utils"
 import CONFIG from "@/lib/config"
 import { PALETTE } from "@/lib/palette"
@@ -188,6 +191,9 @@ function collectGeoJsonCoordinates(geojson: GeoJsonObject | null): Array<[number
 }
 
 function getStatusMeta(status: string) {
+  if (status === "rejected") {
+    return { label: "Returned for rework", fill: "#7c3aed", stroke: "#5b21b6" }
+  }
   if (status === "pending_approval") {
     return {
       label: "Awaiting approval",
@@ -447,8 +453,10 @@ function SyncMapSize() {
 function MapViewObserver({
   onZoomChange,
   onViewChange,
+  onBoundsChange,
 }: {
   onZoomChange: (zoom: number) => void
+  onBoundsChange: (bounds: L.LatLngBounds) => void
   onViewChange?: (view: OperationsMapViewState) => void
 }) {
   const emitViewState = useCallback(
@@ -456,17 +464,19 @@ function MapViewObserver({
       const center = map.getCenter()
       const zoom = map.getZoom()
       onZoomChange(zoom)
+      onBoundsChange(map.getBounds().pad(0.15))
       onViewChange?.({
         zoom,
         center: [center.lat, center.lng],
       })
     },
-    [onViewChange, onZoomChange]
+    [onBoundsChange, onViewChange, onZoomChange]
   )
 
   const map = useMapEvents({
     moveend: () => emitViewState(map),
     zoomend: () => emitViewState(map),
+    resize: () => emitViewState(map),
   })
 
   useEffect(() => {
@@ -478,6 +488,7 @@ function MapViewObserver({
 
 export function OperationsMap({
   reports,
+  markerScope,
   aggregateMarkers = [],
   boundaryOverlays = [],
   center,
@@ -500,6 +511,7 @@ export function OperationsMap({
   preferInitialBounds = false,
 }: {
   reports: OperationsMapReport[]
+  markerScope?: { utilityId?: string | null; dmaId?: string | null }
   aggregateMarkers?: OperationsMapAggregateMarker[]
   boundaryOverlays?: OperationsMapBoundaryOverlay[]
   center?: [number, number] | null
@@ -542,6 +554,7 @@ export function OperationsMap({
   const [assetErrors, setAssetErrors] = useState<Record<string, string | null>>({})
   const [controlsOpen, setControlsOpen] = useState(false)
   const [mapZoom, setMapZoom] = useState(13)
+  const [visibleBounds, setVisibleBounds] = useState<L.LatLngBounds | null>(null)
   const basemap = controlledBasemap ?? localBasemap
   const isCommandCenter = chromeMode === "command-center"
   const isSatellite = basemap === "satellite"
@@ -772,6 +785,58 @@ export function OperationsMap({
     return [averageLatitude, averageLongitude]
   }, [aggregateMarkers, center, networkLayers, validReports])
 
+  const markerUtilityId = markerScope?.utilityId
+  const markerDMAId = markerScope?.dmaId
+  const markerOwner = useAuthStore((state) => state.currentUser?.id)
+  const [legacyMarkerOwner, setLegacyMarkerOwner] = useState<string | null>(null)
+  const useLegacyMarkers = Boolean(markerOwner && legacyMarkerOwner === markerOwner)
+  const markerScopeKey = markerScope && markerOwner && !useLegacyMarkers ? JSON.stringify([markerOwner, markerUtilityId, markerDMAId]) : null
+  const markerQuery = useMemo(() => {
+    if (!markerScopeKey || !visibleBounds) return null
+    // Round outward to stay inclusive and reuse nearby viewport requests.
+    const south = Math.max(-90, Math.floor(visibleBounds.getSouth() * 1000) / 1000)
+    const west = Math.max(-180, Math.floor(visibleBounds.getWest() * 1000) / 1000)
+    const north = Math.min(90, Math.ceil(visibleBounds.getNorth() * 1000) / 1000)
+    const east = Math.min(180, Math.ceil(visibleBounds.getEast() * 1000) / 1000)
+    if (south >= north || west >= east) return null
+    const params = new URLSearchParams({ south: String(south), west: String(west), north: String(north), east: String(east) })
+    if (markerUtilityId) params.set("utility_id", markerUtilityId)
+    if (markerDMAId) params.set("dma_id", markerDMAId)
+    return `/reports/map-markers?${params}`
+  }, [markerScopeKey, visibleBounds, markerUtilityId, markerDMAId])
+
+  const [markerResult, setMarkerResult] = useState<{
+    query: string; scope: string; reports: OperationsMapReport[]; truncated: boolean; error?: boolean
+  } | null>(null)
+  const [markerRetry, setMarkerRetry] = useState(0)
+  useEffect(() => {
+    if (!markerQuery || !markerScopeKey) return
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      const response = await apiClient.get<{ items: unknown[]; truncated: boolean }>(markerQuery, { cacheTtl: 10_000, retries: 0 })
+      if (cancelled) return
+      if (response.status === 404) {
+        setLegacyMarkerOwner(markerOwner ?? null)
+      } else if (response.success && response.data) {
+        setMarkerResult({ query: markerQuery, scope: markerScopeKey, reports: response.data.items.map(transformKeys), truncated: response.data.truncated })
+      } else {
+        setMarkerResult({ query: markerQuery, scope: markerScopeKey, reports: [], truncated: false, error: true })
+      }
+    }, 180)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [markerQuery, markerScopeKey, markerRetry, markerOwner])
+
+  // Keep summary positions for map fitting. Draw server markers only for the
+  // chosen scope and only within this viewport, including while it refreshes.
+  const visibleReports = useMemo(() => {
+    if (!markerScope || useLegacyMarkers) {
+      if (validReports.length <= 200) return validReports
+      return visibleBounds ? validReports.filter((report) => visibleBounds.contains([report.latitude, report.longitude])) : []
+    }
+    if (!markerQuery || markerResult?.scope !== markerScopeKey || !visibleBounds) return []
+    return markerResult.reports.filter((report) => visibleBounds.contains([report.latitude, report.longitude]))
+  }, [markerResult, markerQuery, markerScope, markerScopeKey, useLegacyMarkers, validReports, visibleBounds])
+
   const fitBounds = useMemo<LatLngBoundsExpression | null>(() => {
     if (preferInitialBounds && initialBounds) return initialBounds
 
@@ -897,7 +962,7 @@ export function OperationsMap({
           }}
         >
           <SyncMapSize />
-          <MapViewObserver onZoomChange={handleZoomChange} onViewChange={onViewChange} />
+          <MapViewObserver onZoomChange={handleZoomChange} onViewChange={onViewChange} onBoundsChange={setVisibleBounds} />
           <FitMapToData bounds={fitBounds} fitKey={boundsFitKey} />
           <TileLayer
             key={basemap}
@@ -1026,7 +1091,7 @@ export function OperationsMap({
               )
             })}
 
-          {validReports.map((report) => {
+          {visibleReports.map((report) => {
               const meta = getStatusMeta(report.status)
               return (
                 <CircleMarker
@@ -1083,6 +1148,14 @@ export function OperationsMap({
               )
             })}
         </MapContainer>
+        {markerQuery && markerResult?.query === markerQuery && (markerResult.truncated || markerResult.error) && (
+          <div role="status" className="absolute bottom-16 left-3 z-[500] max-w-[calc(100%-1.5rem)] rounded-md border bg-card px-3 py-2 text-xs text-card-foreground shadow-sm">
+            {markerResult.error ? (
+              <>Report markers could not load. <button type="button" className="font-medium underline" onClick={() => setMarkerRetry((value) => value + 1)}>Retry</button></>
+            ) : "Showing the 500 newest reports here. Zoom in to see more."}
+          </div>
+        )}
+
 
         <div
           className={cn(
