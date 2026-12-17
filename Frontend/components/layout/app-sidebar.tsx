@@ -157,6 +157,7 @@ export function AppSidebar() {
               <BrandWordmark
                 size="sm"
                 theme="dark"
+                originalFont
                 wordClassName="leading-none"
               />
               <span className="mt-1.5 truncate font-serif text-[11px] italic tracking-[0.01em] text-[#c4d2d2]">

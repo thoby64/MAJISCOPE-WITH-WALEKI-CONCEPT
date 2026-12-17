@@ -9,6 +9,7 @@ type BrandWordmarkProps = {
   theme?: "dark" | "light"
   centered?: boolean
   underline?: boolean
+  originalFont?: boolean
 }
 
 const sizeClasses: Record<NonNullable<BrandWordmarkProps["size"]>, string> = {
@@ -33,6 +34,7 @@ export function BrandWordmark({
   theme = "dark",
   centered = false,
   underline = true,
+  originalFont = false,
 }: BrandWordmarkProps) {
   const waveGradientId = useId()
   const scopeTone = theme === "dark" ? "text-white" : "text-[#18313c]"
@@ -52,7 +54,7 @@ export function BrandWordmark({
     >
       <span
         className={cn(
-          "block font-black tracking-tight",
+          cn("block tracking-tight", originalFont ? "font-brand font-black" : "font-black"),
           sizeClasses[size],
           wordClassName
         )}

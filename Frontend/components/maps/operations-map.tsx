@@ -337,7 +337,7 @@ function buildNetworkPopupHtml(feature: Feature) {
     )
   }
 
-  return `<div style="width:300px;max-height:240px;overflow:auto;font-family:Inter,ui-sans-serif,system-ui;">
+  return `<div style="width:300px;max-height:240px;overflow:auto;font-family:Poppins,system-ui,sans-serif;">
     <div style="position:sticky;top:0;background:${POPUP_CARD};border-bottom:1px solid ${POPUP_BORDER};padding:8px 10px;margin:-4px -4px 8px;">
       <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:${POPUP_TEXT};">Pipe Segment</div>
       <div style="font-size:11px;color:${POPUP_MUTED};margin-top:2px;">Network attributes from uploaded utility dataset</div>
@@ -374,7 +374,7 @@ function buildBoundaryPopupHtml(overlay: OperationsMapBoundaryOverlay) {
   const efficiency = reported > 0 ? Math.round((resolved / reported) * 1000) / 10 : 0
   const label = overlay.level === "utility" ? "Utility boundary" : "DMA boundary"
 
-  return `<div style="width:220px;font-family:Inter,ui-sans-serif,system-ui;">
+  return `<div style="width:220px;font-family:Poppins,system-ui,sans-serif;">
     <div style="font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:${POPUP_MUTED};">${label}</div>
     <div style="margin-top:4px;font-size:14px;font-weight:700;color:${POPUP_TEXT};">${escapeHtml(overlay.label)}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;text-align:center;">

@@ -230,6 +230,7 @@ export function TopNavbar() {
               <BrandWordmark
                 size="sm"
                 theme="dark"
+                originalFont
                 wordClassName="leading-none"
                 className="mr-1 shrink-0"
               />
@@ -260,6 +261,7 @@ export function TopNavbar() {
             <BrandWordmark
               size="sm"
               theme="dark"
+              originalFont
               wordClassName="leading-none"
               className="shrink min-w-0"
             />

@@ -170,7 +170,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <BrandWordmark size="xl" theme="dark" centered className="mb-2" />
+          <BrandWordmark size="xl" theme="dark" centered originalFont className="mb-2" />
 
           {/* Rotating Slogan - styled as an elegant quotation */}
           <blockquote

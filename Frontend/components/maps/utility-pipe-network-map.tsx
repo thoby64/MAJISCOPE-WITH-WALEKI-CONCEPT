@@ -129,7 +129,7 @@ function buildFeaturePopupHtml(feature: Feature, title: string) {
     </div>`
   ))
 
-  return `<div style="width:300px;max-height:260px;overflow:auto;font-family:Inter,ui-sans-serif,system-ui;">
+  return `<div style="width:300px;max-height:260px;overflow:auto;font-family:Poppins,system-ui,sans-serif;">
     <div style="position:sticky;top:0;background:${INFRA_BORDER};border-bottom:1px solid ${INFRA_BORDER};padding:9px 10px;margin:-4px -4px 8px;">
       <div style="font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:${INFRA_TEXT};">${escapeHtml(title)}</div>
       <div style="font-size:11px;color:${INFRA_MUTED};margin-top:2px;">Attributes from uploaded GIS file</div>
