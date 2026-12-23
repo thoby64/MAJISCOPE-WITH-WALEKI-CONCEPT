@@ -24,6 +24,8 @@ interface ConfirmDialogProps {
   onConfirm: () => void | Promise<void>
   variant?: "default" | "warning" | "destructive"
   isLoading?: boolean
+  className?: string
+  hideIcon?: boolean
 }
 
 export function ConfirmDialog({
@@ -37,13 +39,15 @@ export function ConfirmDialog({
   onConfirm,
   variant = "destructive",
   isLoading = false,
+  className,
+  hideIcon = false,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-w-md">
+      <AlertDialogContent className={cn("max-w-md", className)}>
         <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-3 text-xl">
-            <div
+          <AlertDialogTitle className={cn("flex items-center gap-3 text-xl", hideIcon && "block")}>
+            {!hideIcon && <div
               className={cn(
                 "dashboard-modal-accent flex h-10 w-10 items-center justify-center rounded-xl",
                 variant === "destructive" && "dashboard-modal-accent-destructive",
@@ -57,7 +61,7 @@ export function ConfirmDialog({
               ) : (
                 <Info className="h-5 w-5 text-white" />
               )}
-            </div>
+            </div>}
             {title}
           </AlertDialogTitle>
           <AlertDialogDescription className="dashboard-modal-description text-base pt-2">

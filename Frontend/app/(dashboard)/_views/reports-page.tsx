@@ -10,7 +10,6 @@ import { ReportStatusBadge, PriorityBadge } from "@/components/shared/status-bad
 import { Card, CardContent } from "@/components/ui/card"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 import { Input } from "@/components/ui/input"
-import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -36,9 +35,11 @@ import {
   Clock,
   Siren,
   ChevronRight,
+  Droplet,
   ChevronsLeft,
   ChevronsRight,
   ChevronLeft,
+  Flag,
 } from "lucide-react"
 import { formatElapsedWait, formatTanzaniaDateTime } from "@/lib/date-time"
 import { LeakageTypeBadge } from "@/components/shared/leakage-type-badge"
@@ -171,13 +172,13 @@ function ReportsWorkspace() {
   } = useDataStore()
 
   const [needsAssignment, setNeedsAssignment] = useState(false)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(query.get("search") ?? "")
   const [statusFilter, setStatusFilter] = useState<"all" | ReportStatus>("all")
   const [priorityFilter, setPriorityFilter] = useState<"all" | ReportPriority>("all")
   const [reportTypeFilter, setReportTypeFilter] = useState<"all" | ReportType>("all")
   const [pageSize, setPageSize] = useState<(typeof PAGE_SIZE_OPTIONS)[number]>(25)
   const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState(query.get("search") ?? "")
   const [loading, setLoading] = useState(true)
   const [ready, setReady] = useState(false)
   const restoreScroll = useRef<number | null>(null)
@@ -203,8 +204,8 @@ function ReportsWorkspace() {
         restoreScroll.current = state.scroll
       } else {
         setCurrentPage(1)
-        setSearch("")
-        setDebouncedSearch("")
+        setSearch(query.get("search") ?? "")
+        setDebouncedSearch((query.get("search") ?? "").trim())
         setPriorityFilter("all")
         setReportTypeFilter("all")
         setNeedsAssignment(view === "needs-assignment")
@@ -362,22 +363,25 @@ function ReportsWorkspace() {
   }
 
   return (
-    <div className="reports-workspace flex min-h-full flex-col gap-4">
+    <div className="reports-workspace sample-reports-page flex min-h-full flex-col gap-4">
       {/* Modern Header with Stats */}
-      <div className="flex flex-col gap-4">
-        <PageHeader
-          title="Reports"
-          description={isDMA ? "Assign and manage reports in your DMA." : isUtility ? "Monitor reports across your utility." : "Review reports nationwide."}
-        />
+      <div className="sample-directory-heading">
+        <div>
+          <h1 className="sample-page-title"><FileText aria-hidden="true" />Reports</h1>
+          <p>{isDMA ? "Assign and manage reports in your DMA." : isUtility ? "Monitor reports across your utility." : "Review reports nationwide."}</p>
+        </div>
+        <div className="sample-heading-actions">
+          <div className="sample-count-note"><FileText aria-hidden="true" /><span><b>{totalReports}</b> report items</span></div>
+        </div>
+      </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div className="sample-page-kpis sample-report-kpis" aria-label="Report counts">
           <SummaryMetricCard label="Total Reports" value={totalReports} icon={FileText} tone="slate" />
           <SummaryMetricCard label="New Reports" value={newReports} icon={Siren} tone="blue" />
           <SummaryMetricCard label="In Progress" value={inProgressReports} icon={Clock} tone="amber" />
           <SummaryMetricCard label="Awaiting DMA Approval" value={pendingApproval} icon={CheckCircle2} tone="red" />
         </div>
-      </div>
 
       {(utilityScope || dmaScope) && (
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -385,79 +389,34 @@ function ReportsWorkspace() {
           <Link href="/dashboard/reports" className="rounded font-medium text-primary underline focus-visible:ring-2 focus-visible:ring-ring">Clear area filter</Link>
         </div>
       )}
-      <div role="group" aria-label="Report view" className="flex gap-2">
-        <Button variant={needsAssignment ? "outline" : "default"} aria-pressed={!needsAssignment}
-          onClick={() => { setNeedsAssignment(false); setCurrentPage(1) }}>All reports</Button>
-        <Button variant={needsAssignment ? "default" : "outline"} aria-pressed={needsAssignment}
-          onClick={() => { setNeedsAssignment(true); setStatusFilter("all"); setCurrentPage(1) }}>{REPORT_QUEUE_LABELS.teamAssignment}</Button>
-      </div>
-      {/* Modern Search & Filters */}
-      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-          {/* Search */}
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71879a] dark:text-[#93a7b6]" />
-            <Input
-              placeholder="Search by tracking ID, address..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
-              className="h-10 rounded-xl border-[#afbec9] bg-[#cbd6de] pl-10 text-[#263c4d] shadow-none placeholder:text-[#71879a] focus-visible:ring-[#147b91]/25 dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] dark:placeholder:text-[#8295a5]"
-            />
-          </div>
-          
-          {/* Status Filter */}
-          <Select value={statusFilter} disabled={needsAssignment} onValueChange={(v) => { setStatusFilter(v as typeof statusFilter); setCurrentPage(1) }}>
-            <SelectTrigger className="h-10 w-full rounded-xl border-[#afbec9] bg-[#cbd6de] text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] sm:w-44">
-              <Filter className="h-4 w-4 mr-2 text-slate-400" />
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent className="dashboard-scope-select-content rounded-xl shadow-xl shadow-slate-900/15">
-              {STATUS_FILTERS.map((s) => (
-                <SelectItem key={s.value} value={s.value} className="rounded-lg">
-                  {s.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          
-          {/* Priority Filter */}
-          <Select value={priorityFilter} onValueChange={(v) => { setPriorityFilter(v as typeof priorityFilter); setCurrentPage(1) }}>
-            <SelectTrigger className="h-10 w-full rounded-xl border-[#afbec9] bg-[#cbd6de] text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] sm:w-36">
-              <SelectValue placeholder="Priority" />
-            </SelectTrigger>
-            <SelectContent className="dashboard-scope-select-content rounded-xl shadow-xl shadow-slate-900/15">
-              {PRIORITY_FILTERS.map((p) => (
-                <SelectItem key={p.value} value={p.value} className="rounded-lg">
-                  {p.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={reportTypeFilter} onValueChange={(v) => { setReportTypeFilter(v as typeof reportTypeFilter); setCurrentPage(1) }}>
-            <SelectTrigger className="h-10 w-full rounded-xl border-[#afbec9] bg-[#cbd6de] text-[#263c4d] shadow-none dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed] sm:w-44">
-              <SelectValue placeholder="Report type" />
-            </SelectTrigger>
-            <SelectContent className="dashboard-scope-select-content rounded-xl shadow-xl shadow-slate-900/15">
-              {REPORT_TYPE_FILTERS.map((type) => (
-                <SelectItem key={type.value} value={type.value} className="rounded-lg">
-                  {type.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <section className="sample-filter-bar sample-report-filter-bar" aria-label="Report filters">
+        <div className="sample-filter-tabs sample-report-tabs" role="group" aria-label="Report view">
+          <button type="button" aria-pressed={!needsAssignment} onClick={() => { setNeedsAssignment(false); setCurrentPage(1) }}>All reports</button>
+          <button type="button" aria-pressed={needsAssignment} onClick={() => { setNeedsAssignment(true); setStatusFilter("all"); setCurrentPage(1) }}>{REPORT_QUEUE_LABELS.teamAssignment}</button>
         </div>
-        
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <FileText className="h-4 w-4" />
-          <span>{totalFilteredReports} report item{totalFilteredReports !== 1 ? 's' : ''}</span>
+        <div className="sample-filter-search">
+          <Search aria-hidden="true" />
+          <Input placeholder="Search by tracking ID, address…" value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} aria-label="Search reports" />
         </div>
-      </div>
+        <div className="sample-filter-grow" />
+        <Select value={statusFilter} disabled={needsAssignment} onValueChange={(value) => { setStatusFilter(value as typeof statusFilter); setCurrentPage(1) }}>
+          <SelectTrigger className="sample-filter-select"><Filter aria-hidden="true" /><SelectValue placeholder="All Status" /></SelectTrigger>
+          <SelectContent className="dashboard-scope-select-content rounded-xl">{STATUS_FILTERS.map((status) => <SelectItem key={status.value} value={status.value}>{status.label}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={priorityFilter} onValueChange={(value) => { setPriorityFilter(value as typeof priorityFilter); setCurrentPage(1) }}>
+          <SelectTrigger className="sample-filter-select"><Flag aria-hidden="true" /><SelectValue placeholder="All Priority" /></SelectTrigger>
+          <SelectContent className="dashboard-scope-select-content rounded-xl">{PRIORITY_FILTERS.map((priority) => <SelectItem key={priority.value} value={priority.value}>{priority.label}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={reportTypeFilter} onValueChange={(value) => { setReportTypeFilter(value as typeof reportTypeFilter); setCurrentPage(1) }}>
+          <SelectTrigger className="sample-filter-select"><Droplet aria-hidden="true" /><SelectValue placeholder="All Report Types" /></SelectTrigger>
+          <SelectContent className="dashboard-scope-select-content rounded-xl">{REPORT_TYPE_FILTERS.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}</SelectContent>
+        </Select>
+      </section>
 
       {/* Modern Table */}
-      <Card className="overflow-hidden rounded-[20px] border border-[#afbec9] bg-[#cbd6de] shadow-[0_12px_28px_-24px_rgba(20,42,60,0.46)] dark:border-[#2b3b4a] dark:bg-[#17222e] dark:shadow-none">
+      <Card className="sample-report-table-card reports-table-card overflow-hidden rounded-[20px] border border-[#afbec9] bg-[#cbd6de] shadow-[0_12px_28px_-24px_rgba(20,42,60,0.46)] dark:border-[#2b3b4a] dark:bg-[#17222e] dark:shadow-none">
         <CardContent className="p-0">
-          <div className="border-b border-[#afbec9] bg-[#c5d1da] px-4 py-3.5 dark:border-[#2b3b4a] dark:bg-[#192633] sm:px-5">
+          <div className="reports-table-card-header border-b border-[#afbec9] bg-[#c5d1da] px-4 py-3.5 dark:border-[#2b3b4a] dark:bg-[#192633] sm:px-5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">{needsAssignment ? REPORT_QUEUE_LABELS.teamAssignment : statusFilter === "pending_approval" ? REPORT_QUEUE_LABELS.repairReview : "Report queue"}</h2>
@@ -493,7 +452,7 @@ function ReportsWorkspace() {
             </div>
           </div>
           <div className="reports-table-container">
-            <Table className="reports-data-table w-full min-w-[980px]">
+            <Table className="sample-report-table reports-data-table w-full min-w-[980px]">
               <TableHeader>
                 <TableRow className="border-b border-[#afbec9] bg-[#c5d1da] hover:bg-[#c5d1da] dark:border-[#2b3b4a] dark:bg-[#1b2936] dark:hover:bg-[#1b2936]">
                   <TableHead className="w-[17%] whitespace-nowrap">
@@ -557,7 +516,7 @@ function ReportsWorkspace() {
                               {!isDMA && report.dmaName ? (
                                 <p className="reports-cell-truncate text-xs text-slate-500" title={report.dmaName}>{report.dmaName}</p>
                               ) : null}
-                              <PriorityBadge priority={report.priority} className="!px-2 !py-0.5 !text-[0.65rem]" />
+                              <PriorityBadge priority={report.priority} className="report-table-badge !px-2 !py-1 !text-[0.65rem]" />
                             </div>
                           </div>
                         </TableCell>
@@ -585,13 +544,13 @@ function ReportsWorkspace() {
 
                         {/* Report Type */}
                         <TableCell data-label="Report type">
-                          <ReportTypeBadge type={report.reportType} />
+                          <ReportTypeBadge type={report.reportType} className="report-table-badge" />
                         </TableCell>
 
                         {/* Leakage Type */}
                         <TableCell data-label="Leakage type">
                           {(report.reportType || "leakage") === "leakage" ? (
-                            <LeakageTypeBadge type={report.leakageType} />
+                            <LeakageTypeBadge type={report.leakageType} className="report-table-badge" />
                           ) : (
                             <span className="text-sm font-medium text-slate-400">Not applicable</span>
                           )}
@@ -599,7 +558,7 @@ function ReportsWorkspace() {
 
                         {/* Status */}
                         <TableCell data-label="Status">
-                          <ReportStatusBadge status={report.status} label={getReportWorkflow(report).label} />
+                          <ReportStatusBadge status={report.status} label={getReportWorkflow(report).label} className="report-table-badge" />
                           <p className="mt-1 text-xs text-muted-foreground">{report.teamName || (report.dmaId ? "No team assigned" : "Needs routing")}</p>
                         </TableCell>
 
@@ -631,7 +590,7 @@ function ReportsWorkspace() {
               </TableBody>
             </Table>
           </div>
-          <div className="flex flex-col gap-3 border-t border-[#afbec9] bg-[#c5d1da] px-4 py-3.5 dark:border-[#2b3b4a] dark:bg-[#192633] sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="reports-table-card-footer flex flex-col gap-3 border-t border-[#afbec9] bg-[#c5d1da] px-4 py-3.5 dark:border-[#2b3b4a] dark:bg-[#192633] sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <p className="text-sm text-slate-500">
               {totalFilteredReports
                 ? `Showing ${pageStartIndex + 1}-${pageEndIndex} of ${totalFilteredReports} reports`
@@ -656,7 +615,7 @@ function ReportsWorkspace() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <div className="min-w-28 rounded-xl border border-[#afbec9] bg-[#cbd6de] px-3 py-2 text-center text-sm font-semibold text-[#314b5d] dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed]">
+              <div className="reports-table-page-indicator min-w-28 rounded-xl border border-[#afbec9] bg-[#cbd6de] px-3 py-2 text-center text-sm font-semibold text-[#314b5d] dark:border-[#344453] dark:bg-[#192633] dark:text-[#dce6ed]">
                 Page {currentPage} / {totalPages}
               </div>
               <button

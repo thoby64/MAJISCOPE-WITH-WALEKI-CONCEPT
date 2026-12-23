@@ -28,6 +28,7 @@ import {
   Trash2, 
   Search, 
   MapPin,
+  Users,
   FileText,
   CheckCircle2,
   Droplet,
@@ -39,6 +40,8 @@ import { InfrastructureUploadIcon } from "@/components/icons/infrastructure-uplo
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
+
+const getManagerInitials = (name?: string | null) => name?.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || ""
 
 export default function UtilitiesPage() {
   usePageAccess() // Check if user has access to this page
@@ -209,156 +212,60 @@ export default function UtilitiesPage() {
   )
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Modern Header with Stats */}
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-              <WaterUtilityIcon className="h-7 w-7 text-sky-600" />
-              Utility Management
-            </h1>
-            <p className="text-slate-500 mt-1">
-              {isAdmin ? "Manage all utilities in the water infrastructure system" : "Manage your utility profile and upload its pipe network"}
-            </p>
-          </div>
-          {isAdmin ? (
-            <Button 
-              onClick={openCreateDialog}
-              className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-all duration-300 rounded-xl h-11 px-6"
-            >
-              Add Utility
-            </Button>
-          ) : null}
+    <div className="sample-directory-page sample-utilities-page">
+      <div className="sample-directory-heading">
+        <div>
+          <h1 className="sample-page-title"><WaterUtilityIcon aria-hidden="true" />Utility Management</h1>
+          <p>{isAdmin ? "Manage all utilities in the water infrastructure system" : "Manage your utility profile and upload its pipe network"}</p>
         </div>
-
-        {/* Stats Cards */}
-        <div className="content-metric-grid grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-          <SummaryMetricCard label="Total Utilities" value={totalUtilities} icon={Droplet} tone="slate" />
-          <SummaryMetricCard label="Active Utilities" value={activeUtilities} icon={CheckCircle2} tone="blue" />
-          <SummaryMetricCard label="Total DMAs" value={totalDmas} icon={MapPin} tone="amber" />
-          <SummaryMetricCard label="Infrastructure Assets" value={totalInfrastructureAssets} icon={InfrastructureUploadIcon} tone="red" />
+        <div className="sample-heading-actions">
+          <div className="sample-count-note"><WaterUtilityIcon aria-hidden="true" /><span><b>{filteredUtilities.length}</b> utilit{filteredUtilities.length !== 1 ? "ies" : "y"}</span></div>
+          {isAdmin && <Button onClick={openCreateDialog} className="sample-create-action"><span aria-hidden="true">+</span>Add Utility</Button>}
         </div>
       </div>
 
-      {/* Modern Search + Filters */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative w-full lg:w-80">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <Input
-              placeholder="Search by name, manager, status..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="utility-directory-filter-search pl-11 h-11 rounded-xl border-slate-200/80 bg-slate-50/80 shadow-sm focus:border-cyan-400 focus:ring-cyan-400/20 dark:border-[#304252] dark:bg-[#111d28] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#397e91] dark:focus:ring-[#397e91]/20"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Status segmented toggle */}
-            <div className="utility-directory-filter-status inline-flex h-10 items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-0.5 shadow-sm dark:border-[#304252] dark:bg-[#111d28] dark:shadow-none">
-              <button
-                type="button"
-                onClick={() => setStatusFilter("all")}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs font-medium transition-colors",
-                  statusFilter === "all"
-                    ? "bg-cyan-600 text-white shadow-sm dark:bg-[#286779] dark:shadow-none"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-[#1b2b38] dark:hover:text-slate-100"
-                )}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("active")}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs font-medium transition-colors",
-                  statusFilter === "active"
-                    ? "bg-cyan-600 text-white shadow-sm dark:bg-[#286779] dark:shadow-none"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-[#1b2b38] dark:hover:text-slate-100"
-                )}
-              >
-                Active
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("inactive")}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs font-medium transition-colors",
-                  statusFilter === "inactive"
-                    ? "bg-cyan-600 text-white shadow-sm dark:bg-[#286779] dark:shadow-none"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-[#1b2b38] dark:hover:text-slate-100"
-                )}
-              >
-                Inactive
-              </button>
-            </div>
-
-            {/* Region dropdown */}
-            <Select value={regionFilter || "__all_regions__"} onValueChange={(value) => setRegionFilter(value === "__all_regions__" ? "" : value)}>
-              <SelectTrigger className="h-10 w-auto min-w-[8.5rem] rounded-xl px-3 text-xs font-medium shadow-none">
-                <SelectValue placeholder="All regions" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all_regions__">All regions</SelectItem>
-                {regionOptions.map((region) => <SelectItem key={region} value={region}>{region}</SelectItem>)}
-              </SelectContent>
-            </Select>
-
-            {/* Manager dropdown */}
-            <Select value={managerFilter || "__all_managers__"} onValueChange={(value) => setManagerFilter(value === "__all_managers__" ? "" : value)}>
-              <SelectTrigger className="h-10 w-auto min-w-[9.5rem] max-w-[10rem] rounded-xl px-3 text-xs font-medium shadow-none">
-                <SelectValue placeholder="All managers" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all_managers__">All managers</SelectItem>
-                {managerOptions.map((manager) => <SelectItem key={manager} value={manager}>{manager}</SelectItem>)}
-              </SelectContent>
-            </Select>
-
-            {hasActiveFilters && (
-              <Button
-                onClick={resetFilters}
-                variant="ghost"
-                className="h-10 rounded-xl px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-              >
-                Reset
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Empty-data toggles + count */}
-        <div className="flex flex-wrap items-center gap-4">
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500">
-            <input
-              type="checkbox"
-              checked={emptyFilters.has("dmas")}
-              onChange={() => toggleEmptyFilter("dmas")}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 accent-cyan-600"
-            />
-            No DMAs yet
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500">
-            <input
-              type="checkbox"
-              checked={emptyFilters.has("reports")}
-              onChange={() => toggleEmptyFilter("reports")}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 accent-cyan-600"
-            />
-            No reports yet
-          </label>
-          <div className="ml-auto flex items-center gap-2 text-sm text-slate-500">
-            <WaterUtilityIcon className="h-4 w-4" />
-            <span>{filteredUtilities.length} utilit{filteredUtilities.length !== 1 ? 'ies' : 'y'}</span>
-          </div>
-        </div>
+      <div className="sample-page-kpis" aria-label="Utility counts">
+        <SummaryMetricCard label="Total utilities" value={totalUtilities} icon={Droplet} tone="slate" />
+        <SummaryMetricCard label="Active utilities" value={activeUtilities} icon={CheckCircle2} tone="blue" />
+        <SummaryMetricCard label="Total DMAs" value={totalDmas} icon={MapPin} tone="amber" />
+        <SummaryMetricCard label="Infrastructure assets" value={totalInfrastructureAssets} icon={InfrastructureUploadIcon} tone="red" />
       </div>
+
+      <section className="sample-filter-bar" aria-label="Utility filters">
+        <div className="sample-filter-search">
+          <Search aria-hidden="true" />
+          <Input placeholder="Search by name, manager, status…" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search utilities" />
+        </div>
+        <div className="sample-filter-chips" role="group" aria-label="Quick filters">
+          {([
+            ["dmas", "No DMAs yet", scopedUtilities.filter((utility) => !utility.dmasCount).length],
+            ["reports", "No reports yet", scopedUtilities.filter((utility) => !utility.reportsCount).length],
+          ] as const).map(([key, label, count]) => (
+            <button key={key} type="button" className="sample-filter-chip" aria-pressed={emptyFilters.has(key)} onClick={() => toggleEmptyFilter(key)}>
+              {label}<b>{count}</b>
+            </button>
+          ))}
+        </div>
+        <div className="sample-filter-grow" />
+        <div className="sample-filter-tabs" role="group" aria-label="Status">
+          {([["all", "All"], ["active", "Active"], ["inactive", "Inactive"]] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>{label}</button>
+          ))}
+        </div>
+        <Select value={regionFilter || "__all_regions__"} onValueChange={(value) => setRegionFilter(value === "__all_regions__" ? "" : value)}>
+          <SelectTrigger className="sample-filter-select"><MapPin aria-hidden="true" /><SelectValue placeholder="All regions" /></SelectTrigger>
+          <SelectContent><SelectItem value="__all_regions__">All regions</SelectItem>{regionOptions.map((region) => <SelectItem key={region} value={region}>{region}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={managerFilter || "__all_managers__"} onValueChange={(value) => setManagerFilter(value === "__all_managers__" ? "" : value)}>
+          <SelectTrigger className="sample-filter-select"><Users aria-hidden="true" /><SelectValue placeholder="All managers" /></SelectTrigger>
+          <SelectContent><SelectItem value="__all_managers__">All managers</SelectItem>{managerOptions.map((manager) => <SelectItem key={manager} value={manager}>{manager}</SelectItem>)}</SelectContent>
+        </Select>
+        {hasActiveFilters && <Button onClick={resetFilters} variant="ghost" className="sample-reset-filter">Reset</Button>}
+      </section>
 
       {/* Modern Cards Grid */}
       {filteredUtilities.length === 0 ? (
-        <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20">
+        <Card className="sample-empty-state border-slate-200/60 shadow-lg shadow-slate-200/20">
           <CardContent className="py-16 text-center">
             <div className="flex flex-col items-center gap-4">
               <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
@@ -380,14 +287,14 @@ export default function UtilitiesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="sample-entity-grid grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {filteredUtilities.map((utility) => {
             const assetCount = (utility.infrastructureLayers ?? []).reduce((count, layer) => count + (layer.featureCount || 0), 0)
             return (
             <Card 
               key={utility.id} 
               className={cn(
-                "utility-directory-card group overflow-hidden rounded-[22px] transition-all duration-300 hover:-translate-y-0.5"
+                "sample-entity-card utility-directory-card group overflow-hidden rounded-[22px] transition-all duration-300 hover:-translate-y-0.5"
               )}
             >
               <CardContent className="p-4 sm:p-5">
@@ -469,9 +376,14 @@ export default function UtilitiesPage() {
                 </div>
 
                 <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Utility Manager</p>
-                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{utility.managerName || "Unassigned"}</p>
+                  <div className="sample-manager-block">
+                    <div className={cn("sample-manager-avatar", !utility.managerName && "is-unassigned")}>
+                      {utility.managerName ? getManagerInitials(utility.managerName) : <Users aria-hidden="true" />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="sample-manager-label">Utility manager</p>
+                      <p className={cn("sample-manager-name", !utility.managerName && "is-unassigned")}>{utility.managerName || "Unassigned"}</p>
+                    </div>
                   </div>
                   <Button
                     type="button"

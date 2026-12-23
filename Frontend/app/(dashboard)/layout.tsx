@@ -21,6 +21,7 @@ export default function DashboardLayout({
   const { initialize, initialized } = useDataStore()
   const [hydrated, setHydrated] = useState(false)
   const isHydraulicWorkspace = pathname === "/dashboard/hydraulic-model/workspace"
+  const isDashboardHome = pathname === "/dashboard"
 
   // Wait for Zustand to hydrate from localStorage
   useEffect(() => {
@@ -71,8 +72,8 @@ export default function DashboardLayout({
             <SidebarInset className="relative m-0 !min-h-0 min-w-0 flex-1 overflow-hidden bg-[linear-gradient(112deg,#172a39_0%,#142f3f_55%,#173546_100%)] dark:bg-[linear-gradient(112deg,#172a39_0%,#101d29_55%,#111e2a_100%)]">
               <main
                 className={cn(
-                  "dashboard-content-area min-h-0 flex-1 bg-background text-foreground md:rounded-tl-[18px]",
-                  isHydraulicWorkspace
+                  "dashboard-content-area min-h-0 flex-1 bg-background text-foreground",
+                  isHydraulicWorkspace || isDashboardHome
                     ? "overflow-hidden p-0"
                     : "overflow-y-auto overflow-x-hidden px-5 py-6 xl:px-8 xl:py-7"
                 )}

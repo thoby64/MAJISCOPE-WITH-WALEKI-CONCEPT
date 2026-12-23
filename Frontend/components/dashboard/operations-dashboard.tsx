@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import type { CSSProperties } from "react"
 import Link from "next/link"
 import { formatElapsedWait, formatTanzaniaDateTime } from "@/lib/date-time"
 import { PriorityBadge } from "@/components/shared/status-badge"
@@ -8,6 +9,7 @@ import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   ChartNoAxesCombined,
+  ChevronDown,
   CheckCircle2,
   Clock3,
   FileText,
@@ -15,7 +17,6 @@ import {
 } from "lucide-react"
 import { UtilityOversight } from "@/components/dashboard/utility-oversight"
 import { REPORT_QUEUE_LABELS } from "@/lib/report-workflow"
-import { PageHeader } from "@/components/shared/page-header"
 import { RankedCountBars } from "@/components/shared/ranked-count-bars"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 import { useAuthStore } from "@/store/auth-store"
@@ -43,9 +44,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { apiClient } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 import { PALETTE } from "@/lib/palette"
+import { loadWebUiPreferences, saveWebUiPreferences } from "@/lib/user-preferences"
 import {
   computeLeakKpis,
   computeLeakageTypeDistribution,
@@ -333,12 +334,22 @@ export function OperationsDashboard() {
   const reports = mapOverviewOwner === currentUser?.id ? mapOverviewReports : EMPTY_MAP_OVERVIEW
 
   const [loading, setLoading] = useState(true)
-  const [routingTotal, setRoutingTotal] = useState<number | null>(null)
   const [selectedUtilityId, setSelectedUtilityId] = useState("all")
   const [selectedDMAId, setSelectedDMAId] = useState("all")
+  const [summaryOpen, setSummaryOpen] = useState(true)
   const [basemap, setBasemap] = useState<"street" | "satellite">("street")
   const [mapZoom, setMapZoom] = useState(6)
   const [mapViewCenter, setMapViewCenter] = useState<[number, number] | null>(null)
+
+  useEffect(() => {
+    setSummaryOpen(loadWebUiPreferences().dashboardSummaryOpen)
+  }, [])
+
+  const toggleSummary = useCallback(() => {
+    const next = !summaryOpen
+    setSummaryOpen(next)
+    saveWebUiPreferences({ dashboardSummaryOpen: next })
+  }, [summaryOpen])
 
   const isAdmin = currentUser?.role === "admin"
   const isUtility = currentUser?.role === "utility_manager"
@@ -494,17 +505,6 @@ export function OperationsDashboard() {
       .filter((report) => report.dmaId && !report.teamId && report.status === "new")
       .sort((a, b) => (priority[b.priority] ?? 0) - (priority[a.priority] ?? 0) || a.createdAt.localeCompare(b.createdAt))
   }, [filteredReports])
-  useEffect(() => {
-    if (!isAdmin) return
-    let cancelled = false
-    void apiClient.get<{ total: number }>("/reports?needs_routing=true&limit=1").then((response) => {
-      if (!cancelled && response.success && response.data) setRoutingTotal(response.data.total)
-    })
-    return () => { cancelled = true }
-  }, [currentUser?.id, isAdmin])
-
-  const routingCount = routingTotal?.toLocaleString()
-
   const mapReports = useMemo(
     () => filteredReports.filter(hasUsableCoordinates),
     [filteredReports]
@@ -512,6 +512,21 @@ export function OperationsDashboard() {
 
   const kpis = useMemo(() => computeLeakKpis(filteredReports), [filteredReports])
   const leakageTypeRows = useMemo(() => computeLeakageTypeDistribution(filteredReports), [filteredReports])
+  const openReports = Math.max(0, kpis.total - kpis.repaired - kpis.unattended)
+  const resolutionRate = kpis.total ? Math.round((kpis.repaired / kpis.total) * 100) : 0
+  const leakageMax = Math.max(1, ...leakageTypeRows.map((row) => row.count))
+  const donutCircumference = 2 * Math.PI * 32
+  let donutOffset = 0
+  const donutSegments = [
+    { label: "Resolved", value: kpis.repaired, color: "#1b9660" },
+    { label: "Open", value: openReports, color: "#1f5fa8" },
+    { label: "Unattended", value: kpis.unattended, color: "#d4453a" },
+  ].map((segment) => {
+    const length = kpis.total ? (segment.value / kpis.total) * donutCircumference : 0
+    const offset = donutOffset
+    donutOffset += length
+    return { ...segment, length, offset }
+  })
 
   const comparisonRows = useMemo<ComparisonBarRow[]>(() => {
     if (isAdmin && dashboardLevel !== "dma" && dashboardLevel !== "detail") {
@@ -601,6 +616,8 @@ export function OperationsDashboard() {
 
     return []
   }, [currentDMA?.name, dashboardLevel, filteredReports, isAdmin, isDMA, isUtility, selectedUtilityId, visibleDMAs, visibleUtilities])
+
+  const comparisonMax = Math.max(1, ...comparisonRows.map((row) => row.reported))
 
   const comparisonScope = new URLSearchParams()
   if (effectiveUtilityId) comparisonScope.set("utility", effectiveUtilityId)
@@ -851,7 +868,7 @@ export function OperationsDashboard() {
   )
 
   const preferTanzaniaMapView =
-    isAdmin && selectedUtilityId === "all" && selectedDMAId === "all" && dashboardLevel === "national"
+    selectedUtilityId === "all" && selectedDMAId === "all"
 
   const handleMapViewChange = useCallback((view: OperationsMapViewState) => {
     setMapZoom(view.zoom)
@@ -869,7 +886,7 @@ export function OperationsDashboard() {
   if (loading && !reports.length) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-          <div className="flex items-center gap-3 rounded-full border border-slate-200 bg-card px-5 py-3 text-sm font-medium text-slate-600 shadow-sm">
+          <div className="dashboard-loading-pill flex items-center gap-3 rounded-full border border-slate-200 bg-card px-5 py-3 text-sm font-medium text-slate-600 shadow-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading operations dashboard...
         </div>
@@ -878,69 +895,47 @@ export function OperationsDashboard() {
   }
 
   return (
-    <div className="dashboard-command-center min-h-[calc(100dvh-11rem)] overflow-visible">
-      <div className="mb-4">
-        <PageHeader title="Network overview" description="Reports, network coverage, and response status in one operational view." />
-      </div>
-
-      <div className={cn("mb-4 grid gap-3", isAdmin && "md:grid-cols-2")}>
-        <section aria-label="Geographic scope" className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-2.5 py-1.5 text-card-foreground">
-          <h2 className="shrink-0 text-xs font-semibold">Geographic scope</h2>
-          <div className="grid min-w-[11rem] flex-1 grid-cols-2 gap-1.5">
-            <Select
-              value={selectedUtilityId}
-              onValueChange={setSelectedUtilityId}
-              disabled={!isAdmin || !visibleUtilities.length}
-            >
-              <SelectTrigger aria-label="Utility" className="h-8 min-w-0 bg-background px-2 text-xs">
-                <SelectValue placeholder="Utility / Region" />
-              </SelectTrigger>
-              <SelectContent className="z-[5000]">
-                {isAdmin ? <SelectItem value="all">All utilities</SelectItem> : null}
-                {visibleUtilities.map((utility) => (
-                  <SelectItem key={utility.id} value={utility.id}>
-                    {utility.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={selectedDMAId}
-              onValueChange={setSelectedDMAId}
-              disabled={isDMA || (isAdmin && selectedUtilityId === "all") || !visibleDMAs.length}
-            >
-              <SelectTrigger aria-label="DMA" className="h-8 min-w-0 bg-background px-2 text-xs">
-                <SelectValue placeholder="DMA / District" />
-              </SelectTrigger>
-              <SelectContent className="z-[5000]">
-                {!isDMA ? <SelectItem value="all">All DMAs</SelectItem> : null}
-                {visibleDMAs.map((dma) => (
-                  <SelectItem key={dma.id} value={dma.id}>
-                    {dma.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    <div className="dashboard-command-center dashboard-map-canvas relative h-full min-h-[620px] overflow-hidden">
+      <div className="dashboard-map-top-strip">
+        <section className="dashboard-map-kpis" aria-label="Report status totals">
+          <div className="dashboard-sample-stat" style={{ "--stat-color": "#1f5fa8" } as unknown as CSSProperties}>
+            <span className="stat-icon"><FileText /></span><strong>{kpis.total.toLocaleString()}</strong><span>Total</span>
+          </div>
+          <div className="dashboard-sample-stat" style={{ "--stat-color": "#1b9660" } as unknown as CSSProperties}>
+            <span className="stat-icon"><CheckCircle2 /></span><strong>{kpis.repaired.toLocaleString()}</strong><span>Resolved</span>
+          </div>
+          <div className="dashboard-sample-stat" style={{ "--stat-color": "#d0830c" } as unknown as CSSProperties}>
+            <span className="stat-icon"><AlertTriangle /></span><strong>{kpis.urgent.toLocaleString()}</strong><span>Urgent</span>
+          </div>
+          <div className="dashboard-sample-stat" style={{ "--stat-color": "#d4453a" } as unknown as CSSProperties}>
+            <span className="stat-icon"><Clock3 /></span><strong>{kpis.unattended.toLocaleString()}</strong><span>Unattended</span>
           </div>
         </section>
-        {isAdmin && (
-          <section aria-labelledby="routing-oversight-title" className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border bg-card px-2.5 py-1.5 text-card-foreground">
-            <div>
-              <h2 id="routing-oversight-title" className="text-xs font-semibold">Routing oversight</h2>
-              <p className="text-xs leading-tight text-muted-foreground">{routingCount == null ? "Nationwide queue" : `${routingCount} awaiting routing nationwide`}</p>
-            </div>
-            <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-xs">
-              <Link href="/dashboard/location-routing">Open queue</Link>
-            </Button>
-          </section>
-        )}
+        <div className="dashboard-map-geography" aria-label="Geographic scope">
+          <Select value={selectedUtilityId} onValueChange={(value) => { setSelectedUtilityId(value); setSelectedDMAId("all") }} disabled={!isAdmin || !visibleUtilities.length}>
+            <SelectTrigger aria-label="Utility" className="dashboard-map-select"><SelectValue placeholder="All utilities" /></SelectTrigger>
+            <SelectContent className="z-[5000]">
+              {isAdmin ? <SelectItem value="all">All utilities</SelectItem> : null}
+              {visibleUtilities.map((utility) => <SelectItem key={utility.id} value={utility.id}>{utility.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {!(isAdmin && selectedUtilityId === "all") && (
+            <Select value={selectedDMAId} onValueChange={setSelectedDMAId} disabled={isDMA || !visibleDMAs.length}>
+              <SelectTrigger aria-label="DMA" className="dashboard-map-select"><SelectValue placeholder="All DMAs" /></SelectTrigger>
+              <SelectContent className="z-[5000]">
+                {!isDMA ? <SelectItem value="all">All DMAs</SelectItem> : null}
+                {visibleDMAs.map((dma) => <SelectItem key={dma.id} value={dma.id}>{dma.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
       </div>
 
-      {isUtility && <UtilityOversight key={currentUser?.id} />}
+      {isUtility && <div className="dashboard-map-extra"><UtilityOversight key={currentUser?.id} /></div>}
 
       {isDMA && (
-        <section aria-label="Reports needing attention" className="mb-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+        <section aria-label="Reports needing attention" className="dashboard-map-extra rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
           <h2 className="text-lg font-semibold">{REPORT_QUEUE_LABELS.teamAssignment}</h2>
           {attention.length ? (
             <ul className="mt-2 divide-y">
@@ -961,15 +956,8 @@ export function OperationsDashboard() {
         </section>
       )}
 
-      <section className="dashboard-kpi-strip mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:mb-2">
-        <SummaryMetricCard label="Total Reports" value={kpis.total} icon={FileText} tone="slate" />
-        <SummaryMetricCard label="Resolved Reports" value={kpis.repaired} icon={CheckCircle2} tone="blue" />
-        <SummaryMetricCard label="Urgent Reports" value={kpis.urgent} icon={AlertTriangle} tone="amber" />
-        <SummaryMetricCard label="Unattended Reports" value={kpis.unattended} icon={Clock3} tone="red" />
-      </section>
-
-      <div className="dashboard-workspace grid h-auto grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_270px] 2xl:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="relative order-1 h-[54svh] min-h-[440px] sm:h-[58svh] sm:min-h-[480px] xl:h-auto xl:min-h-[680px]">
+      <div className="dashboard-workspace dashboard-map-workspace">
+        <section className="dashboard-map-surface relative">
           <OperationsMap
             reports={displayedMapReports.map((report) => ({
               id: report.id,
@@ -988,7 +976,7 @@ export function OperationsDashboard() {
             markerScope={dashboardLevel === "detail" ? { utilityId: effectiveUtilityId, dmaId: selectedDMAId === "all" ? undefined : selectedDMAId } : undefined}
             aggregateMarkers={aggregateMarkers}
             boundaryOverlays={boundaryOverlays}
-            center={mapCenter}
+            center={preferTanzaniaMapView ? [-6.425, 35.025] : mapCenter}
             boundaryGeojson={null}
             boundaryGeojsons={[]}
             networkPreviewUrl={activeNetworkPreviewUrl}
@@ -1002,12 +990,12 @@ export function OperationsDashboard() {
             onZoomChange={setMapZoom}
             onViewChange={handleMapViewChange}
             chromeMode="command-center"
-            boundsFitKey={mapFitKey}
+            boundsFitKey={`${mapFitKey}|${preferTanzaniaMapView ? "tanzania" : "scope"}`}
             initialBounds={TANZANIA_BOUNDS}
             preferInitialBounds={preferTanzaniaMapView}
             onReportSelect={(reportId) => router.push(`/dashboard/reports/${reportId}`)}
           />
-          <div className="pointer-events-none absolute bottom-4 left-4 z-[450] flex max-w-[calc(100%-2rem)] flex-wrap gap-x-3 gap-y-1.5 rounded-2xl border border-white/25 bg-[#cbd6de]/95 px-3 py-2 text-[10px] font-medium text-[#40586a] shadow-[0_14px_32px_-22px_rgba(16,38,56,0.55)] backdrop-blur-md dark:border-white/10 dark:bg-[#111d29]/90 dark:text-[#c2d0db]">
+          <div className="dashboard-map-legend pointer-events-none absolute bottom-4 z-[450] flex max-w-[calc(100%-2rem)] flex-wrap gap-x-3 gap-y-1.5 rounded-2xl bg-[#cbd6de]/95 px-3 py-2 text-[10px] font-medium text-[#40586a] shadow-[0_14px_32px_-22px_rgba(16,38,56,0.55)] backdrop-blur-md dark:bg-[#111d29]/90 dark:text-[#c2d0db]">
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-red-600" />Open</span>
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-violet-600" />Returned for rework</span>
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-600" />Awaiting approval</span>
@@ -1016,22 +1004,56 @@ export function OperationsDashboard() {
           </div>
         </section>
 
-        <aside className="order-2 grid h-auto min-h-0 content-start gap-3">
 
-
-          <ComparisonBarChartCard
-            title="Reported vs resolved"
-            subtitle={comparisonSubtitle}
-            rows={comparisonRows}
-            reportsHref={reportedHref}
-            resolvedHref={resolvedHref}
-          />
-          <section className="rounded-xl border bg-card p-4 text-card-foreground">
-            <h2 className="mb-3 text-sm font-semibold">Leakage by type</h2>
-            <RankedCountBars rows={leakageTypeRows} />
-          </section>
-        </aside>
       </div>
+        <aside className="dashboard-map-analytics" data-collapsed={!summaryOpen} aria-label="Dashboard summary">
+          <div className="dashboard-summary-heading">
+            <div className="dashboard-summary-title"><ChartNoAxesCombined aria-hidden="true" />Summary</div>
+            <button type="button" aria-label={summaryOpen ? "Collapse summary" : "Expand summary"} aria-expanded={summaryOpen} onClick={toggleSummary}>
+              <ChevronDown className={cn("transition-transform", summaryOpen && "rotate-180")} aria-hidden="true" />
+            </button>
+          </div>
+          {summaryOpen ? <div className="dashboard-summary-body">
+            <section className="dashboard-summary-block dashboard-summary-fixed">
+              <h3>Resolution rate <span>{kpis.total.toLocaleString()} reports</span></h3>
+              <div className="dashboard-resolution-rate">
+                <div className="dashboard-resolution-ring">
+                  <svg viewBox="0 0 80 80" aria-hidden="true">
+                    <g transform="rotate(-90 40 40)">
+                      <circle cx="40" cy="40" r="32" fill="none" stroke="var(--summary-track)" strokeWidth="9" />
+                      {donutSegments.map((segment) => <circle key={segment.label} cx="40" cy="40" r="32" fill="none" stroke={segment.color} strokeWidth="9" strokeDasharray={`${Math.max(segment.length - 2, 0)} ${donutCircumference}`} strokeDashoffset={-segment.offset} />)}
+                    </g>
+                  </svg>
+                  <strong>{resolutionRate}%</strong>
+                </div>
+                <div className="dashboard-summary-legend">
+                  {donutSegments.map((segment) => <div key={segment.label} style={{ "--legend-color": segment.color } as unknown as CSSProperties}><span>{segment.label}</span><strong>{segment.value.toLocaleString()}</strong></div>)}
+                </div>
+              </div>
+            </section>
+            <div className="dashboard-summary-scroll">
+              <section className="dashboard-summary-block">
+                <h3>Reported vs resolved <span>{dashboardLevel === "national" ? "per utility" : dashboardLevel === "utility" ? "per DMA" : "selected scope"}</span></h3>
+                {comparisonRows.slice(0, 5).map((row) => (
+                  <div className="dashboard-summary-bar-row" key={row.label}>
+                    <div><span>{row.label}</span><small>{row.reported.toLocaleString()} / {row.resolved.toLocaleString()}</small></div>
+                    <div className="dashboard-summary-bar-track"><i style={{ width: `${Math.max(2, (row.reported / comparisonMax) * 100)}%` }} /><b style={{ width: `${Math.max(2, (row.resolved / comparisonMax) * 100)}%` }} /></div>
+                  </div>
+                ))}
+              </section>
+              <section className="dashboard-summary-block dashboard-summary-block-last">
+                <h3>Leakage by type <span>share</span></h3>
+                {leakageTypeRows.slice(0, 5).map((row) => (
+                  <div className="dashboard-summary-leak-row" key={row.type}>
+                    <span>{row.name}</span><strong>{row.percentage}%</strong>
+                    <div><i style={{ width: `${Math.max(2, (row.count / leakageMax) * 100)}%`, background: row.fill }} /></div>
+                  </div>
+                ))}
+                {!leakageTypeRows.length ? <p className="dashboard-summary-empty">No leakage reports in this scope.</p> : null}
+              </section>
+            </div>
+          </div> : null}
+        </aside>
     </div>
   )
 }

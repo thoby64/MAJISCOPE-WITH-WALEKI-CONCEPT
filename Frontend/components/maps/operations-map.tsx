@@ -5,7 +5,9 @@ import { CircleMarker, GeoJSON, MapContainer, Popup, TileLayer, useMap, useMapEv
 import type { Feature, FeatureCollection, GeoJsonObject, Geometry } from "geojson"
 import type { LatLngBoundsExpression } from "leaflet"
 import * as L from "leaflet"
-import { ChevronDown, MapPinned, Route, SlidersHorizontal } from "lucide-react"
+import { faDrawPolygon } from "@fortawesome/free-solid-svg-icons"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { ChevronDown, Map as MapIcon, Route, Satellite } from "lucide-react"
 import { InfrastructureIcon } from "@/components/icons/infrastructure-icon"
 import { getInfrastructureIconDef, infrastructureIconPathsHtml } from "@/lib/infrastructure-assets"
 import { Button } from "@/components/ui/button"
@@ -66,6 +68,8 @@ export interface OperationsMapViewState {
 }
 
 const DEFAULT_CENTER: [number, number] = [-6.369, 34.8888]
+const DEFAULT_FIT_PADDING: [number, number] = [36, 36]
+const NATIONAL_FIT_PADDING: [number, number] = [48, 48]
 const NATIONAL_BOUNDARY_ZOOM = 8
 
 const DMA_BOUNDARY_STYLE = {
@@ -397,9 +401,13 @@ function buildBoundaryPopupHtml(overlay: OperationsMapBoundaryOverlay) {
 function FitMapToData({
   bounds,
   fitKey,
+  padding = DEFAULT_FIT_PADDING,
+  zoomOffset = 0,
 }: {
   bounds: LatLngBoundsExpression | null
   fitKey: string
+  padding?: [number, number]
+  zoomOffset?: number
 }) {
   const map = useMap()
   const lastAppliedFitKeyRef = useRef<string | null>(null)
@@ -407,13 +415,32 @@ function FitMapToData({
   useEffect(() => {
     if (!bounds) return
     if (lastAppliedFitKeyRef.current === fitKey) return
-    lastAppliedFitKeyRef.current = fitKey
-    map.fitBounds(bounds, {
-      padding: [36, 36],
-      maxZoom: 15,
-      animate: false,
-    })
-  }, [bounds, fitKey, map])
+    let frame = 0
+    let cancelled = false
+    const fitWhenSized = () => {
+      if (cancelled) return
+      map.invalidateSize({ pan: false, animate: false })
+      const size = map.getSize()
+      if (size.x <= 0 || size.y <= 0) {
+        frame = window.requestAnimationFrame(fitWhenSized)
+        return
+      }
+      lastAppliedFitKeyRef.current = fitKey
+      map.fitBounds(bounds, {
+        padding,
+        maxZoom: 15,
+        animate: false,
+      })
+      if (zoomOffset > 0) {
+        map.setZoom(Math.min(map.getZoom() + zoomOffset, 15), { animate: false })
+      }
+    }
+    frame = window.requestAnimationFrame(fitWhenSized)
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frame)
+    }
+  }, [bounds, fitKey, map, padding, zoomOffset])
 
   return null
 }
@@ -558,6 +585,7 @@ export function OperationsMap({
   const basemap = controlledBasemap ?? localBasemap
   const isCommandCenter = chromeMode === "command-center"
   const isSatellite = basemap === "satellite"
+  const activeLayerCount = Number(showNetwork) + Number(showBoundaries) + Object.values(visibleAssetTypes).filter(Boolean).length
   const isInfrastructureZoomSupported = mapZoom > 10
   const shouldRenderNetwork = showNetwork && networkUrls.length > 0 && isInfrastructureZoomSupported
   const isNationalBoundaryView = mapZoom <= NATIONAL_BOUNDARY_ZOOM
@@ -952,7 +980,7 @@ export function OperationsMap({
 
         <MapContainer
           center={mapCenter}
-          zoom={13}
+          zoom={preferInitialBounds && initialBounds ? 7 : 13}
           className={cn("w-full", isCommandCenter && "majiscope-map--command-center")}
           style={{
             height: isCommandCenter ? "100%" : "min(72vh, 760px)",
@@ -963,7 +991,12 @@ export function OperationsMap({
         >
           <SyncMapSize />
           <MapViewObserver onZoomChange={handleZoomChange} onViewChange={onViewChange} onBoundsChange={setVisibleBounds} />
-          <FitMapToData bounds={fitBounds} fitKey={boundsFitKey} />
+          <FitMapToData
+            bounds={fitBounds}
+            fitKey={boundsFitKey}
+            padding={preferInitialBounds && initialBounds ? NATIONAL_FIT_PADDING : DEFAULT_FIT_PADDING}
+            zoomOffset={0}
+          />
           <TileLayer
             key={basemap}
             attribution={BASEMAPS[basemap].attribution}
@@ -1160,6 +1193,7 @@ export function OperationsMap({
         <div
           className={cn(
             "pointer-events-none absolute top-4 z-[1000] flex items-start gap-3",
+            isCommandCenter && "dashboard-map-layer-menu",
             isCommandCenter ? "right-4 justify-end" : "inset-x-4 justify-between"
           )}
         >
@@ -1180,19 +1214,21 @@ export function OperationsMap({
                   size="icon"
                   variant="outline"
                   className={cn(
-                    "dashboard-map-controls-trigger h-10 w-10 rounded-2xl shadow-lg backdrop-blur-xl",
+                    "dashboard-map-controls-trigger h-10 w-auto gap-2 rounded-xl px-3 shadow-lg backdrop-blur-xl",
                     isSatellite
                       ? "border-white/14 bg-slate-950/80 text-white shadow-slate-950/30 hover:bg-slate-900"
                       : "border-slate-300/80 bg-slate-100/90 text-slate-900 shadow-slate-900/8 hover:bg-slate-200 dark:border-slate-500/80 dark:bg-black/90 dark:text-white dark:shadow-black/45 dark:hover:bg-black"
                   )}
-                  aria-label={controlsOpen ? "Collapse map controls" : "Expand map controls"}
+                  aria-label={controlsOpen ? "Hide map layers" : "Show map layers"}
                   onClick={() => setControlsOpen((current) => !current)}
                 >
-                  {controlsOpen ? <ChevronDown className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
+                  <span className="text-xs font-semibold">Map layers</span>
+                  <span className="dashboard-map-layer-count">{activeLayerCount}</span>
+                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", controlsOpen && "rotate-180")} />
                 </Button>
               </TooltipTrigger>
               <TooltipContent align="end">
-                {controlsOpen ? "Collapse map controls" : "Expand map controls"}
+                {controlsOpen ? "Hide map layers" : "Show map layers"}
               </TooltipContent>
             </Tooltip>
 
@@ -1205,6 +1241,7 @@ export function OperationsMap({
                     : "border-slate-300/80 bg-slate-100/88 text-slate-900 shadow-slate-900/8 dark:border-slate-600/80 dark:bg-slate-900/88 dark:text-white dark:shadow-slate-950/35"
                 )}
               >
+                <div className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.14em] opacity-70">Map layers</div>
                 <div className="grid gap-2">
                   <div className="grid grid-cols-2 gap-2">
                     {Object.entries(BASEMAPS).map(([key, value]) => (
@@ -1227,10 +1264,12 @@ export function OperationsMap({
                           onBasemapChange?.(nextBasemap)
                         }}
                       >
+                        {key === "satellite" ? <Satellite className="mr-1.5 h-3.5 w-3.5" /> : <MapIcon className="mr-1.5 h-3.5 w-3.5" />}
                         {value.label}
                       </Button>
                     ))}
                   </div>
+                  <div className="dashboard-map-layer-heading">Network</div>
                   <Button
                     type="button"
                     size="sm"
@@ -1246,15 +1285,9 @@ export function OperationsMap({
                     onClick={() => setShowNetwork((current) => !current)}
                     disabled={(!networkUrls.length || !isInfrastructureZoomSupported) && !showNetwork}
                   >
-                    <span
-                      className="mr-2 h-2 w-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: showNetwork ? PALETTE.map.infrastructure.color : "currentColor",
-                        opacity: showNetwork ? 1 : 0.35,
-                      }}
-                    />
-                    <InfrastructureIcon assetType="pipe_network" className="mr-1.5 h-3.5 w-3.5" />
-                    {showNetwork ? "Hide pipe network" : "Show pipe network"}
+                    <InfrastructureIcon assetType="pipe_network" className="mr-1.5 h-3.5 w-3.5" style={{ color: PALETTE.map.infrastructure.color }} />
+                    Pipe network
+                    <span className="dashboard-layer-switch" data-active={showNetwork} aria-hidden="true" />
                   </Button>
                   {infrastructureLayers.map((asset) => {
                     const visible = Boolean(visibleAssetTypes[asset.assetType])
@@ -1281,18 +1314,13 @@ export function OperationsMap({
                         }
                         disabled={(!asset.previewUrls.length || !isInfrastructureZoomSupported) && !visible}
                       >
-                        <span
-                          className="mr-2 h-2 w-2 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: visible ? asset.color : "currentColor",
-                            opacity: visible ? 1 : 0.35,
-                          }}
-                        />
-                        <InfrastructureIcon assetType={asset.assetType} className="mr-1.5 h-3.5 w-3.5" />
-                        {visible ? `Hide ${asset.label}` : `Show ${asset.label}`}
+                        <InfrastructureIcon assetType={asset.assetType} className="mr-1.5 h-3.5 w-3.5" style={{ color: asset.color }} />
+                        {asset.label}
+                        <span className="dashboard-layer-switch" data-active={visible} aria-hidden="true" />
                       </Button>
                     )
                   })}
+                  <div className="dashboard-map-layer-heading">Areas</div>
                   <Button
                     type="button"
                     size="sm"
@@ -1308,15 +1336,9 @@ export function OperationsMap({
                     onClick={() => setShowBoundaries((current) => !current)}
                     disabled={!hasBoundaryOverlays}
                   >
-                    <span
-                      className="mr-2 h-2 w-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: showBoundaries ? PALETTE.map.boundary.color : "currentColor",
-                        opacity: showBoundaries ? 1 : 0.35,
-                      }}
-                    />
-                    <MapPinned className="mr-1.5 h-3.5 w-3.5" />
-                    {showBoundaries ? `Hide ${boundaryLayerLabel}` : `Show ${boundaryLayerLabel}`}
+                    <FontAwesomeIcon icon={faDrawPolygon} className="mr-1.5 h-3.5 w-3.5" style={{ color: PALETTE.map.boundary.color }} />
+                    {boundaryLayerLabel}
+                    <span className="dashboard-layer-switch" data-active={showBoundaries} aria-hidden="true" />
                   </Button>
                 </div>
                 {showBoundaries && boundaryOverlays.length ? (

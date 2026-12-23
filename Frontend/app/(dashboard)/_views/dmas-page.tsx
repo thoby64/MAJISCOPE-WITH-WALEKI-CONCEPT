@@ -35,6 +35,8 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 
+const getManagerInitials = (name?: string | null) => name?.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || ""
+
 export default function DMAsPage() {
   const router = useRouter()
   const { currentUser } = useAuthStore()
@@ -202,158 +204,61 @@ export default function DMAsPage() {
   const totalReports = scopedDMAs?.reduce((acc, d) => acc + (d.reportsCount || 0), 0) || 0
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Modern Header with Stats */}
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-              <MapPin className="h-7 w-7 text-cyan-600" />
-              DMA Management
-            </h1>
-            <p className="text-slate-500 mt-1">
-              {isUtility 
-                ? `Manage District Meter Areas for ${myUtilityName}`
-                : "Manage all District Meter Areas in the system"
-              }
-            </p>
-          </div>
-          {canEdit && (
-            <Button 
-              onClick={openCreatePage}
-              className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 transition-all duration-300 rounded-xl h-11 px-6"
-            >
-              Create DMA
-            </Button>
-          )}
+    <div className="sample-directory-page sample-dma-page">
+      <div className="sample-directory-heading">
+        <div>
+          <h1 className="sample-page-title"><MapPin aria-hidden="true" />DMA Management</h1>
+          <p>{isUtility ? `Manage District Meter Areas for ${myUtilityName}` : "Manage all District Meter Areas in the system"}</p>
         </div>
-
-        {/* Stats Cards */}
-        <div className="content-metric-grid grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-          <SummaryMetricCard label="Total DMAs" value={totalDMAs} icon={MapPin} tone="slate" />
-          <SummaryMetricCard label="Active DMAs" value={activeDMAs} icon={CheckCircle2} tone="blue" />
-          <SummaryMetricCard label="Total Teams" value={totalTeams} icon={GitBranch} tone="amber" />
-          <SummaryMetricCard label="Total Reports" value={totalReports} icon={FileText} tone="red" />
+        <div className="sample-heading-actions">
+          <div className="sample-count-note"><MapPin aria-hidden="true" /><span><b>{filteredDMAs.length}</b> DMAs</span></div>
+          {canEdit && <Button onClick={openCreatePage} className="sample-create-action"><span aria-hidden="true">+</span>Create DMA</Button>}
         </div>
       </div>
 
-      {/* Modern Search + Filters */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative w-full lg:w-80">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <Input
-              placeholder="Search by name, utility, manager..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="utility-directory-filter-search pl-11 h-11 rounded-xl border-slate-200/80 bg-slate-50/80 shadow-sm focus:border-cyan-400 focus:ring-cyan-400/20 dark:border-[#304252] dark:bg-[#111d28] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#397e91] dark:focus:ring-[#397e91]/20"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Status segmented toggle */}
-            <div className="utility-directory-filter-status inline-flex h-10 items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-0.5 shadow-sm dark:border-[#304252] dark:bg-[#111d28] dark:shadow-none">
-              <button
-                type="button"
-                onClick={() => setStatusFilter("all")}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs font-medium transition-colors",
-                  statusFilter === "all"
-                    ? "bg-cyan-600 text-white shadow-sm dark:bg-[#286779] dark:shadow-none"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-[#1b2b38] dark:hover:text-slate-100"
-                )}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("active")}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs font-medium transition-colors",
-                  statusFilter === "active"
-                    ? "bg-cyan-600 text-white shadow-sm dark:bg-[#286779] dark:shadow-none"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-[#1b2b38] dark:hover:text-slate-100"
-                )}
-              >
-                Active
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("inactive")}
-                className={cn(
-                  "h-9 rounded-[10px] px-3 text-xs font-medium transition-colors",
-                  statusFilter === "inactive"
-                    ? "bg-cyan-600 text-white shadow-sm dark:bg-[#286779] dark:shadow-none"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-[#1b2b38] dark:hover:text-slate-100"
-                )}
-              >
-                Inactive
-              </button>
-            </div>
-
-            {/* Utility dropdown */}
-            <Select value={utilityFilter || "__all_utilities__"} onValueChange={(value) => setUtilityFilter(value === "__all_utilities__" ? "" : value)}>
-              <SelectTrigger className="h-10 w-auto min-w-[9rem] max-w-[11.25rem] rounded-xl px-3 text-xs font-medium shadow-none"><SelectValue placeholder="All utilities" /></SelectTrigger>
-              <SelectContent><SelectItem value="__all_utilities__">All utilities</SelectItem>{utilityOptions.map((utility) => <SelectItem key={utility} value={utility}>{utility}</SelectItem>)}</SelectContent>
-            </Select>
-
-            {/* Manager dropdown */}
-            <Select value={managerFilter || "__all_managers__"} onValueChange={(value) => setManagerFilter(value === "__all_managers__" ? "" : value)}>
-              <SelectTrigger className="h-10 w-auto min-w-[9.5rem] max-w-[10rem] rounded-xl px-3 text-xs font-medium shadow-none"><SelectValue placeholder="All managers" /></SelectTrigger>
-              <SelectContent><SelectItem value="__all_managers__">All managers</SelectItem>{managerOptions.map((manager) => <SelectItem key={manager} value={manager}>{manager}</SelectItem>)}</SelectContent>
-            </Select>
-
-            {hasActiveFilters && (
-              <Button
-                onClick={resetFilters}
-                variant="ghost"
-                className="h-10 rounded-xl px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-              >
-                Reset
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Empty-data toggles + count */}
-        <div className="flex flex-wrap items-center gap-4">
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500">
-            <input
-              type="checkbox"
-              checked={emptyFilters.has("teams")}
-              onChange={() => toggleEmptyFilter("teams")}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 accent-cyan-600"
-            />
-            No teams
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500">
-            <input
-              type="checkbox"
-              checked={emptyFilters.has("reports")}
-              onChange={() => toggleEmptyFilter("reports")}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 accent-cyan-600"
-            />
-            No reports
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500">
-            <input
-              type="checkbox"
-              checked={emptyFilters.has("engineers")}
-              onChange={() => toggleEmptyFilter("engineers")}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 accent-cyan-600"
-            />
-            No engineers
-          </label>
-          <div className="ml-auto flex items-center gap-2 text-sm text-slate-500">
-            <MapPin className="h-4 w-4" />
-            <span>{filteredDMAs.length} DMA{filteredDMAs.length !== 1 ? 's' : ''}</span>
-          </div>
-        </div>
+      <div className="sample-page-kpis" aria-label="DMA counts">
+        <SummaryMetricCard label="Total DMAs" value={totalDMAs} icon={MapPin} tone="slate" />
+        <SummaryMetricCard label="Active DMAs" value={activeDMAs} icon={CheckCircle2} tone="blue" />
+        <SummaryMetricCard label="Total teams" value={totalTeams} icon={GitBranch} tone="amber" />
+        <SummaryMetricCard label="Total reports" value={totalReports} icon={FileText} tone="red" />
       </div>
+
+      <section className="sample-filter-bar" aria-label="DMA filters">
+        <div className="sample-filter-search">
+          <Search aria-hidden="true" />
+          <Input placeholder="Search by name, utility, manager…" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search DMAs" />
+        </div>
+        <div className="sample-filter-chips" role="group" aria-label="Quick filters">
+          {([
+            ["teams", "No teams", scopedDMAs.filter((dma) => !dma.teamsCount).length],
+            ["reports", "No reports", scopedDMAs.filter((dma) => !dma.reportsCount).length],
+            ["engineers", "No engineers", scopedDMAs.filter((dma) => !dma.engineersCount).length],
+          ] as const).map(([key, label, count]) => (
+            <button key={key} type="button" className="sample-filter-chip" aria-pressed={emptyFilters.has(key)} onClick={() => toggleEmptyFilter(key)}>
+              {label}<b>{count}</b>
+            </button>
+          ))}
+        </div>
+        <div className="sample-filter-grow" />
+        <div className="sample-filter-tabs" role="group" aria-label="Status">
+          {([["all", "All"], ["active", "Active"], ["inactive", "Inactive"]] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>{label}</button>
+          ))}
+        </div>
+        <Select value={utilityFilter || "__all_utilities__"} onValueChange={(value) => setUtilityFilter(value === "__all_utilities__" ? "" : value)}>
+          <SelectTrigger className="sample-filter-select"><MapPin aria-hidden="true" /><SelectValue placeholder="All utilities" /></SelectTrigger>
+          <SelectContent><SelectItem value="__all_utilities__">All utilities</SelectItem>{utilityOptions.map((utility) => <SelectItem key={utility} value={utility}>{utility}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={managerFilter || "__all_managers__"} onValueChange={(value) => setManagerFilter(value === "__all_managers__" ? "" : value)}>
+          <SelectTrigger className="sample-filter-select"><Users aria-hidden="true" /><SelectValue placeholder="All managers" /></SelectTrigger>
+          <SelectContent><SelectItem value="__all_managers__">All managers</SelectItem>{managerOptions.map((manager) => <SelectItem key={manager} value={manager}>{manager}</SelectItem>)}</SelectContent>
+        </Select>
+        {hasActiveFilters && <Button onClick={resetFilters} variant="ghost" className="sample-reset-filter">Reset</Button>}
+      </section>
 
       {/* Modern Cards Grid */}
       {filteredDMAs.length === 0 ? (
-        <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20">
+        <Card className="sample-empty-state border-slate-200/60 shadow-lg shadow-slate-200/20">
           <CardContent className="py-16 text-center">
             <div className="flex flex-col items-center gap-4">
               <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
@@ -377,12 +282,12 @@ export default function DMAsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="sample-entity-grid grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {filteredDMAs.map((dma) => (
             <Card 
               key={dma.id} 
               className={cn(
-                "dma-directory-card group overflow-hidden rounded-[22px] transition-all duration-300 hover:-translate-y-0.5"
+                "sample-entity-card dma-directory-card group overflow-hidden rounded-[22px] transition-all duration-300 hover:-translate-y-0.5"
               )}
             >
               <CardContent className="p-4 sm:p-5">
@@ -452,9 +357,14 @@ export default function DMAsPage() {
                   <div className="dma-card-metric"><FileText className="h-4 w-4 shrink-0" /><span className="dma-card-metric__value">{dma.reportsCount ?? 0}</span><span className="dma-card-metric__label">Reports</span></div>
                 </div>
                 <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">DMA Manager</p>
-                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{dma.managerName || "Unassigned"}</p>
+                  <div className="sample-manager-block">
+                    <div className={cn("sample-manager-avatar", !dma.managerName && "is-unassigned")}>
+                      {dma.managerName ? getManagerInitials(dma.managerName) : <Users aria-hidden="true" />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="sample-manager-label">DMA manager</p>
+                      <p className={cn("sample-manager-name", !dma.managerName && "is-unassigned")}>{dma.managerName || "Unassigned"}</p>
+                    </div>
                   </div>
                   <Button type="button" variant="outline" onClick={() => openViewPage(dma)} className="utility-directory-card-action h-9 shrink-0 rounded-xl border-slate-300/70 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
                     <Eye className="mr-1.5 h-4 w-4" /> View DMA

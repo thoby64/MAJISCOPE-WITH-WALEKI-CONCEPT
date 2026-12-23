@@ -131,7 +131,7 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="content-page">
+    <div className="content-page notifications-page">
       <div className="content-surface-raised p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">
@@ -221,7 +221,7 @@ export default function NotificationsPage() {
                           type="button"
                           onClick={() => void handleOpenNotification(notification.id, notification.title, notification.type, notification.link, notification.data)}
                           className={cn(
-                            "w-full rounded-2xl border p-5 text-left transition-all duration-200",
+                            "content-notification-item w-full rounded-2xl p-5 text-left transition-all duration-200",
                             notification.read
                               ? "content-surface content-notification-hover"
                               : "content-notification-unread"

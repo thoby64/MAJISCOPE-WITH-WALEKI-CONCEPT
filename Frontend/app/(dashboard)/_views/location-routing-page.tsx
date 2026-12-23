@@ -63,8 +63,10 @@ function RoutingQueueTable({
   onOpen: (reportId: string) => void
 }) {
   return (
-    <div className="reports-table-container">
-      <Table className="reports-data-table min-w-[1050px]">
+    <Card className="sample-report-table-card reports-table-card overflow-hidden rounded-[20px]">
+      <CardContent className="p-0">
+      <div className="reports-table-container">
+      <Table className="sample-report-table reports-data-table w-full min-w-[1050px]">
         <TableHeader>
           <TableRow>
             <TableHead>Tracking ID</TableHead>
@@ -111,7 +113,9 @@ function RoutingQueueTable({
           ))}
         </TableBody>
       </Table>
-    </div>
+      </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -260,7 +264,7 @@ export default function LocationRoutingPage() {
         </div>
       </div>
 
-      <div className="content-metric-grid grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="sample-page-kpis sample-report-kpis location-routing-kpis" aria-label="Routing queue counts">
         {isAdmin && <SummaryMetricCard label="Needs utility on this page" value={unassignedUtilityReports.length} icon={Globe2} tone="blue" />}
         <SummaryMetricCard label="Needs DMA on this page" value={unassignedDMAReports.length} icon={MapPin} tone="amber" />
         <SummaryMetricCard label="Routing queue" value={reportsListTotal ?? filteredReports.length} icon={Route} tone="slate" />
@@ -294,7 +298,7 @@ export default function LocationRoutingPage() {
           {unassignedUtilityReports.length ? (
             <RoutingQueueTable reports={unassignedUtilityReports} onResolve={openResolve} onOpen={(id) => router.push(`/dashboard/reports/${id}`)} />
           ) : (
-            <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20">
+            <Card className="sample-report-table-card reports-table-card overflow-hidden rounded-[20px]">
               <CardContent className="flex flex-col items-center gap-3 py-12 text-center text-sm text-slate-500">
                 <Globe2 className="h-8 w-8 text-sky-600" />
                 <span>No reports are waiting for utility placement right now.</span>
@@ -314,7 +318,7 @@ export default function LocationRoutingPage() {
           {unassignedDMAReports.length ? (
             <RoutingQueueTable reports={unassignedDMAReports} onResolve={openResolve} onOpen={(id) => router.push(`/dashboard/reports/${id}`)} />
           ) : (
-            <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20">
+            <Card className="sample-report-table-card reports-table-card overflow-hidden rounded-[20px]">
               <CardContent className="flex flex-col items-center gap-3 py-12 text-center text-sm text-slate-500">
                 <MapPin className="h-8 w-8 text-emerald-600" />
                 <span>No reports are waiting for DMA placement right now.</span>

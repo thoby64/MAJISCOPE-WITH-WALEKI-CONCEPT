@@ -134,10 +134,10 @@ export function AppSidebar() {
     <Sidebar
       collapsible="icon"
       overlayExpandedDesktop={isHydraulicWorkspace}
-      className="border-r-0 group-data-[side=left]:border-r-0 bg-sidebar text-sidebar-foreground shadow-none"
+      className="majiscope-sample-sidebar border-r-0 group-data-[side=left]:border-r-0 bg-[linear-gradient(180deg,#0e2540,#08182a)] text-[#c0d1e3] shadow-none"
     >
       <SidebarHeader className={cn(
-        "relative flex-row items-center justify-between gap-2 overflow-hidden border-b border-sidebar-border bg-[#172a39] px-3 py-4 before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(ellipse_at_88%_0%,rgba(85,164,192,0.16),transparent_58%)] after:pointer-events-none after:absolute after:bottom-0 after:left-5 after:right-5 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[#5f9baa]/45 after:to-transparent",
+        "relative flex-row items-center justify-between gap-2 overflow-hidden border-b border-white/[0.09] bg-[#0e2540] px-3 py-4 before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(120%_60%_at_0%_0%,#17386a_0%,transparent_60%)] after:pointer-events-none after:absolute after:bottom-0 after:left-5 after:right-5 after:h-px after:bg-gradient-to-r after:from-transparent after:via-white/[0.09] after:to-transparent",
         isCollapsed && "items-center px-2 py-4"
       )}>
         <Link
@@ -160,15 +160,15 @@ export function AppSidebar() {
                 originalFont
                 wordClassName="leading-none"
               />
-              <span className="mt-1.5 truncate font-serif text-[11px] italic tracking-[0.01em] text-[#c4d2d2]">
-                <span className="bg-gradient-to-r from-[#75b9b2] via-[#8bc4bc] to-[#9abdc3] bg-clip-text text-transparent">Smart Water.</span>{" "}
+              <span className="mt-1.5 whitespace-nowrap font-serif text-[9px] italic tracking-normal text-[#c4d2d2]">
+                <span className="bg-gradient-to-r from-[#7fb2ee] via-[#5b9be8] to-[#a9c9f2] bg-clip-text text-transparent">Smart Water.</span>{" "}
                 <span className="text-[#c4d2d2]">Informed Management.</span>
               </span>
             </span>
           ) : null}
         </Link>
         {!isMobile && !isCollapsed ? (
-          <SidebarTrigger className="relative z-10 h-9 w-9 shrink-0 rounded-xl border border-[#4b7478] bg-gradient-to-br from-[#2a5860] to-[#203f4b] text-[#b8ded9] shadow-[0_5px_14px_-8px_rgba(0,0,0,0.8)] transition-all hover:border-[#78bdb5] hover:from-[#34717a] hover:to-[#28545f] hover:text-white focus-visible:ring-[#66c6bf]/55 [&_svg]:drop-shadow-[0_1px_2px_rgba(87,207,191,0.4)]" />
+          <SidebarTrigger className="relative z-10 h-9 w-9 shrink-0 border-0 bg-transparent text-[#7fb2ee] shadow-none transition-colors hover:bg-transparent hover:text-[#a9c9f2] focus-visible:ring-2 focus-visible:ring-[#7fb2ee]/60 [&_svg]:drop-shadow-[0_1px_2px_rgba(20,48,78,0.3)]" />
         ) : null}
       </SidebarHeader>
 
@@ -195,11 +195,11 @@ export function AppSidebar() {
                   onClick={() => toggleGroup(section.id, open)}
                   aria-expanded={open}
                   aria-controls={`sidebar-section-${section.id}`}
-                  className="group mb-1 flex min-h-9 w-full cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold uppercase tracking-wide text-[#96b1b5] transition-colors duration-150 hover:bg-white/[0.055] hover:text-[#c6d7db] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#66c6bf]/55"
+                  className="group mb-1 flex min-h-9 w-full cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#7f98b3] transition-colors duration-150 hover:bg-white/[0.055] hover:text-[#c0d1e3] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#7fb2ee]/55"
                 >
                   <span className="min-w-0 flex-1 truncate text-left">{section.label}</span>
                   {!open ? (
-                    <span className="text-xs font-medium tabular-nums text-[#96b1b5]/70 group-hover:text-[#c6d7db]">
+                    <span className="text-xs font-medium tabular-nums text-[#7f98b3]/70 group-hover:text-[#c0d1e3]">
                       {sectionItems.length}
                     </span>
                   ) : null}
@@ -236,11 +236,11 @@ export function AppSidebar() {
                           isActive={isActive}
                           tooltip={isMobile ? undefined : item.title}
                           className={cn(
-                            "group relative h-11 rounded-lg text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-teal-300",
+                            "group relative h-10 rounded-[10px] text-sm font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-[#7fb2ee]",
                             isCollapsed ? "mx-auto w-10 justify-center px-0" : "w-full justify-start gap-3 px-3",
                             isActive
-                              ? "bg-[#2b4356] text-white shadow-[inset_3px_0_0_#65c8d0] hover:bg-[#344f63] hover:text-white"
-                              : "text-[#d2dce5] hover:bg-white/[0.075] hover:text-white"
+                              ? "bg-[linear-gradient(90deg,rgba(63,137,222,0.55),rgba(63,137,222,0.18))] text-white font-semibold shadow-[inset_0_0_0_1px_rgba(127,178,238,0.28)] hover:text-white"
+                              : "text-[#c0d1e3] hover:bg-white/[0.07] hover:text-white"
                           )}
                         >
                           <Link
@@ -251,8 +251,8 @@ export function AppSidebar() {
                             <span className={cn(
                               "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200",
                               isActive
-                                ? "bg-white/[0.09] text-[#80d4dc]"
-                                : "text-[#aabac8] group-hover:bg-white/[0.055] group-hover:text-[#dbe9f2]"
+                                ? "bg-white/[0.09] text-[#bcd9fa]"
+                                : "text-[#c0d1e3]/85 group-hover:bg-white/[0.055] group-hover:text-white"
                             )}>
                               <item.icon className="h-[17px] w-[17px]" />
                             </span>

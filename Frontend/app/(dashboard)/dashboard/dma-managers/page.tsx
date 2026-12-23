@@ -346,7 +346,7 @@ export default function DMAManagersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="dma-manager-directory-page flex flex-col gap-6">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -364,7 +364,7 @@ export default function DMAManagersPage() {
           </Button>
         </div>
 
-        <div className="content-metric-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="manager-summary-strip sample-page-kpis content-metric-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SummaryMetricCard label="Total Managers" value={stats.total} icon={UserCog} tone="slate" />
           <SummaryMetricCard label="Active Managers" value={stats.active} icon={CheckCircle2} tone="blue" />
           <SummaryMetricCard label="With DMAs" value={stats.assigned} icon={MapPin} tone="slate" />
@@ -384,7 +384,7 @@ export default function DMAManagersPage() {
         </div>
       </div>
 
-      <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20 overflow-hidden">
+      <Card className="manager-list-surface border-0 shadow-lg shadow-slate-200/20 overflow-hidden">
         <CardContent className="p-0">
           <div className="space-y-3 p-4 md:hidden">
             {filteredManagers.length === 0 ? (
@@ -397,7 +397,7 @@ export default function DMAManagersPage() {
               const dma = dmas.find((d) => d.id === manager.dmaId)
               const isInactive = manager.status === "inactive"
               return (
-                <div key={manager.id} className={cn("rounded-2xl border p-4 shadow-sm", isInactive ? "border-red-200 bg-red-50/40" : "border-slate-200 bg-white")}>
+                <div key={manager.id} data-manager-inactive={isInactive} className={cn("manager-record-card rounded-2xl border p-4 shadow-sm", isInactive ? "border-red-200 bg-red-50/40" : "border-slate-200 bg-white")}>
                   <div className="flex items-start gap-3">
                     <Avatar className={cn("h-10 w-10 shadow-lg", isInactive ? "ring-2 ring-red-200" : "ring-2 ring-cyan-200")}>
                       <AvatarFallback className={cn("text-sm font-semibold", isInactive ? "bg-gradient-to-br from-red-400 to-rose-500 text-white" : "bg-primary text-white")}>
@@ -507,16 +507,13 @@ export default function DMAManagersPage() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (open) setDialogOpen(true); else closeEditor() }}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl">
-              <div className="dashboard-modal-accent h-8 w-8 rounded-lg bg-primary flex items-center justify-center">{editingManager ? <Pencil className="h-4 w-4 text-white" /> : <Plus className="h-4 w-4 text-white" />}</div>
-              {editingManager ? "Edit DMA Manager" : "Invite DMA Manager"}
-            </DialogTitle>
-            {editingManager && <DialogDescription>Currently assigned to: <span className="font-semibold">{dmas.find(d => d.id === editingManager.dmaId)?.name || editingManager?.dmaName || "Unassigned"}</span></DialogDescription>}
+        <DialogContent className="manager-page-dialog dma-manager-edit-dialog sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle className="text-xl">{editingManager ? "Edit DMA Manager" : "Invite DMA Manager"}</DialogTitle>
+            {editingManager && <DialogDescription className="dashboard-modal-description">Update details, utility and DMA access for {editingManager.name}</DialogDescription>}
           </DialogHeader>
-          <div className="flex flex-col gap-5 py-4 max-h-[60vh] overflow-y-auto">
-            <div className="dashboard-modal-note rounded-xl border border-primary/25 bg-secondary/70 p-4">
+          <div className="dma-manager-form-fields grid min-h-0 flex-1 grid-cols-1 gap-x-4 gap-y-3 overflow-y-auto py-4 pr-1 sm:grid-cols-2">
+            <div className="dashboard-modal-note col-span-full rounded-2xl border-0 p-4">
               <div className="flex items-center gap-2 text-sm"><WaterUtilityIcon className="h-4 w-4 text-primary" /><span className="font-semibold text-primary">{selectedUtility?.name || myUtilityDisplayName}</span></div>
               <p className="text-xs text-muted-foreground mt-2">
                 {isUtilityManager
@@ -525,8 +522,8 @@ export default function DMAManagersPage() {
               </p>
             </div>
             {!isUtilityManager && (
-              <div className="flex flex-col gap-2">
-                <Label className="text-sm font-medium text-slate-700">Utility <span className="text-red-500">*</span></Label>
+              <div className="col-span-full flex flex-col gap-1.5">
+                <Label className="text-xs font-semibold text-slate-700">Utility <span className="text-red-500">*</span></Label>
                 <Select
                   value={formUtilityId}
                   onValueChange={(value) => {
@@ -547,24 +544,24 @@ export default function DMAManagersPage() {
                 </Select>
               </div>
             )}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="dma-manager-email" className="text-sm font-medium text-slate-700">Email <span className="text-red-500">*</span></Label>
-              <Input id="dma-manager-email" name="dma-manager-contact-email" type="email" autoComplete="new-password" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} placeholder="john@example.com" className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15" />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="dma-manager-email" className="text-xs font-semibold text-slate-700">Email <span className="text-red-500">*</span></Label>
+              <Input id="dma-manager-email" name="dma-manager-contact-email" type="email" autoComplete="new-password" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} placeholder="john@example.com" className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20" />
             </div>
             {editingManager && (
               <>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="manager-name" className="text-sm font-medium text-slate-700">Manager Name <span className="text-red-500">*</span></Label>
-                  <Input id="manager-name" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g., John Mwangi" className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15" />
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="manager-name" className="text-xs font-semibold text-slate-700">Full Name <span className="text-red-500">*</span></Label>
+                  <Input id="manager-name" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g., John Mwangi" className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20" />
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="manager-phone" className="text-sm font-medium text-slate-700">Phone Number</Label>
-                  <Input id="manager-phone" type="tel" value={formPhone} onChange={(e) => setFormPhone(e.target.value)} placeholder="+254 712 345 678" className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15" />
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="manager-phone" className="text-xs font-semibold text-slate-700">Phone</Label>
+                  <Input id="manager-phone" type="tel" value={formPhone} onChange={(e) => setFormPhone(e.target.value)} placeholder="+254 712 345 678" className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20" />
                 </div>
               </>
             )}
-            <div className="flex flex-col gap-2">
-              <Label className="text-sm font-medium text-slate-700">Assign DMA</Label>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-semibold text-slate-700">Assigned DMA</Label>
               <Select value={formDMAId} onValueChange={setFormDMAId}>
                 <SelectTrigger className="h-11  rounded-xl"><SelectValue placeholder="Select a DMA (optional)" /></SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -573,8 +570,8 @@ export default function DMAManagersPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-2">
-              <Label className="text-sm font-medium text-slate-700">Status <span className="text-red-500">*</span></Label>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-semibold text-slate-700">Status <span className="text-red-500">*</span></Label>
               <Select value={formStatus} onValueChange={(v) => setFormStatus(v as EntityStatus)}>
                 <SelectTrigger className="h-11  rounded-xl"><SelectValue /></SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -584,21 +581,21 @@ export default function DMAManagersPage() {
               </Select>
             </div>
             {editingManager ? (
-              <div className="border-t border-slate-200 pt-4 flex flex-col gap-3">
-                <Label className="flex items-center gap-2 text-sm font-medium text-slate-700"><Lock className="h-4 w-4" />Change Password (optional)</Label>
+              <div className="dma-manager-password-fields col-span-full mt-1 flex flex-col gap-3 pt-3">
+                <Label className="flex items-center gap-1 text-xs font-semibold text-slate-700">Change password <span className="font-normal text-slate-500">(optional, leave blank to keep current)</span></Label>
                 <div className="relative">
-                  <Input type={showPassword ? "text" : "password"} value={formPassword} onChange={(e) => setFormPassword(e.target.value)} placeholder="Enter new password (optional)" className="h-11  rounded-xl pr-10 focus:border-primary/50 focus:ring-primary/15" />
+                  <Input type={showPassword ? "text" : "password"} value={formPassword} onChange={(e) => setFormPassword(e.target.value)} placeholder="Enter new password (optional)" className="h-11 rounded-xl border-0 pr-10 focus:border-0 focus:ring-2 focus:ring-primary/20" />
                   <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full px-3 hover:bg-transparent" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</Button>
                 </div>
-                <Input type={showPassword ? "text" : "password"} value={formConfirmPassword} onChange={(e) => setFormConfirmPassword(e.target.value)} placeholder="Confirm password" className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15" />
+                <Input type={showPassword ? "text" : "password"} value={formConfirmPassword} onChange={(e) => setFormConfirmPassword(e.target.value)} placeholder="Confirm password" className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20" />
               </div>
             ) : (
-              <div className="dashboard-modal-note rounded-xl border border-dashed border-primary/25 bg-secondary/70 p-4 text-sm text-slate-600">
+              <div className="dashboard-modal-note col-span-full rounded-2xl border-0 p-4 text-sm text-slate-600">
                 The system will send this DMA manager a secure setup link so they can finish their own profile and password.
               </div>
             )}
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="manager-details-footer flex-shrink-0 gap-2 sm:gap-2">
             <Button type="button" variant="outline" onClick={closeEditor} className="rounded-xl">Cancel</Button>
             <Button onClick={handleSubmit} className="dashboard-modal-submit bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/15 rounded-xl">
               {editingManager ? <><Save className="h-4 w-4 mr-2" />Save Changes</> : <><Plus className="h-4 w-4 mr-2" />Invite Manager</>}
@@ -607,39 +604,82 @@ export default function DMAManagersPage() {
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} title="Delete DMA Manager" description="Are you sure you want to delete this DMA Manager? This action cannot be undone." confirmLabel="Delete Manager" onConfirm={handleDelete} />
-      <ConfirmDialog open={!!unassignId} onOpenChange={() => setUnassignId(null)} title="Unassign DMA" description="Are you sure you want to unassign the DMA from this manager? They will no longer manage this DMA." confirmLabel="Unassign DMA" onConfirm={handleUnassignDMA} variant="warning" />
+      <ConfirmDialog
+        className="manager-page-dialog manager-delete-dialog"
+        open={!!deleteId}
+        onOpenChange={() => setDeleteId(null)}
+        title="Delete DMA manager?"
+        description=""
+        confirmLabel="Delete manager"
+        cancelLabel="Keep manager"
+        hideIcon
+        onConfirm={handleDelete}
+      >
+        {(() => {
+          const manager = visibleManagers.find((item) => item.id === deleteId)
+          if (!manager) return null
+          const setupLabel = manager.onboardingStatus === "completed" ? "Active account" : manager.onboardingStatus === "expired" ? "Setup link expired" : "Pending Setup"
+          const utilityName = utilities.find((utility) => utility.id === manager.utilityId)?.name || manager.utilityName || "their utility"
+          return <div className="flex flex-col gap-3">
+            <div className="dashboard-modal-profile flex items-center gap-3 rounded-2xl p-4">
+              <Avatar className="h-10 w-10"><AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">{getInitials(manager.name || manager.email)}</AvatarFallback></Avatar>
+              <div className="min-w-0"><p className="text-sm font-semibold">{setupLabel}</p><p className="dashboard-modal-description truncate text-xs">{manager.email}</p></div>
+            </div>
+            <div className="manager-delete-warning rounded-2xl px-4 py-3 text-sm">This deletes the account and removes them from {utilityName}. This can’t be undone.</div>
+          </div>
+        })()}
+      </ConfirmDialog>
+      <ConfirmDialog
+        className="manager-page-dialog manager-delete-dialog manager-unassign-dialog"
+        open={!!unassignId}
+        onOpenChange={() => setUnassignId(null)}
+        title="Unassign DMA?"
+        description=""
+        confirmLabel="Unassign DMA"
+        cancelLabel="Keep assignment"
+        hideIcon
+        onConfirm={handleUnassignDMA}
+        variant="warning"
+      >
+        {(() => {
+          const manager = visibleManagers.find((item) => item.id === unassignId)
+          if (!manager) return null
+          const dmaName = dmas.find((dma) => dma.id === manager.dmaId)?.name || manager.dmaName || "the assigned DMA"
+          return <div className="flex flex-col gap-3">
+            <div className="dashboard-modal-profile flex items-center gap-3 rounded-2xl p-4">
+              <Avatar className="h-10 w-10"><AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">{getInitials(manager.name || manager.email)}</AvatarFallback></Avatar>
+              <div className="min-w-0"><p className="text-sm font-semibold">{manager.name}</p><p className="dashboard-modal-description truncate text-xs">{dmaName}</p></div>
+            </div>
+            <div className="manager-unassign-warning rounded-2xl px-4 py-3 text-sm">This manager will no longer manage {dmaName}. Their account and utility assignment will remain.</div>
+          </div>
+        })()}
+      </ConfirmDialog>
 
       {/* View Details Modal */}
       <Dialog open={!!viewingManager} onOpenChange={() => setViewingManager(null)}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-xl">
-              <div className="dashboard-modal-accent h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-                <Eye className="h-5 w-5 text-white" />
-              </div>
-              DMA Manager Details
-            </DialogTitle>
+        <DialogContent className="manager-page-dialog dma-manager-details-dialog sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle className="text-xl">DMA manager Details</DialogTitle>
           </DialogHeader>
           {viewingManager && (() => {
             const utility = utilities.find(u => u.id === viewingManager.utilityId)
             const dma = dmas.find(d => d.id === viewingManager.dmaId)
             
             return (
-              <div className="flex flex-col gap-6 py-4">
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3 pr-1">
                 {/* Manager Profile Card */}
                 <Card className="dashboard-modal-panel dashboard-modal-profile">
-                  <CardContent className="p-6">
-                    <div className="flex items-start gap-4">
-                      <Avatar className="h-16 w-16 shadow-lg ring-2 ring-cyan-200">
-                        <AvatarFallback className="text-xl font-bold bg-primary text-white">
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-14 w-14 shadow-lg">
+                        <AvatarFallback className="text-lg font-bold bg-primary text-primary-foreground">
                           {getInitials(viewingManager.name)}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
-                        <h3 className="text-xl font-bold text-slate-800">{viewingManager.name}</h3>
-                        <p className="text-sm text-slate-500">DMA Manager</p>
-                        <div className="flex items-center gap-4 mt-3 flex-wrap">
+                        <h3 className="text-lg font-bold text-slate-800">{viewingManager.name}</h3>
+                        <p className="text-xs text-slate-500">DMA manager</p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2">
                           <EntityStatusBadge status={viewingManager.status} />
                           <div className="flex items-center gap-2 text-sm text-slate-600">
                             <Mail className="h-4 w-4" />
@@ -660,19 +700,16 @@ export default function DMAManagersPage() {
                 {/* Associated Utility Card */}
                 {utility && (
                   <Card className="dashboard-modal-panel">
-                    <CardContent className="p-5">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-                          <WaterUtilityIcon className="h-5 w-5 text-white" />
-                        </div>
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-3 mb-3">
                         <div>
                           <h4 className="font-semibold text-slate-800">{utility.name}</h4>
-                          <p className="text-xs text-slate-500">Associated Utility</p>
+                          <p className="text-xs text-slate-500">Associated utility</p>
                         </div>
                         <EntityStatusBadge status={utility.status} className="ml-auto" />
                       </div>
                       {utility.description && (
-                        <p className="text-sm text-slate-600 mb-4">{utility.description}</p>
+                        <p className="text-sm text-slate-600 mb-3">{utility.description}</p>
                       )}
                     </CardContent>
                   </Card>
@@ -681,11 +718,8 @@ export default function DMAManagersPage() {
                 {/* Assigned DMA Card */}
                 {dma && (
                   <Card className="dashboard-modal-panel">
-                    <CardContent className="p-5">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-                          <MapPin className="h-5 w-5 text-white" />
-                        </div>
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-3 mb-3">
                         <div>
                           <h4 className="font-semibold text-slate-800">{dma.name}</h4>
                           <p className="text-xs text-slate-500">Assigned DMA</p>
@@ -693,9 +727,9 @@ export default function DMAManagersPage() {
                         <EntityStatusBadge status={dma.status} className="ml-auto" />
                       </div>
                       {dma.description && (
-                        <p className="text-sm text-slate-600 mb-4">{dma.description}</p>
+                        <p className="text-sm text-slate-600 mb-3">{dma.description}</p>
                       )}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                      <div className="dashboard-modal-metrics grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-xl">
                         <div className="dashboard-modal-subpanel p-3">
                           <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
                             <WaterUtilityIcon className="h-3.5 w-3.5" />
@@ -705,7 +739,7 @@ export default function DMAManagersPage() {
                         </div>
                         <div className="dashboard-modal-subpanel p-3">
                           <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                            <Layers className="h-3.5 w-3.5" />
+                            <MapPin className="h-3.5 w-3.5" />
                             Teams
                           </div>
                           <p className="text-lg font-bold text-slate-800">{dma.teamsCount || 0}</p>
@@ -725,7 +759,7 @@ export default function DMAManagersPage() {
                 {/* No DMA assigned message */}
                 {!dma && (
                   <Card className="dashboard-modal-panel">
-                    <CardContent className="p-6 text-center">
+                    <CardContent className="p-4 text-center">
                       <div className="flex flex-col items-center gap-3">
                         <div className="dashboard-modal-status-icon h-12 w-12 rounded-xl flex items-center justify-center">
                           <Unlink className="h-6 w-6 text-amber-600" />
@@ -741,6 +775,10 @@ export default function DMAManagersPage() {
               </div>
             )
           })()}
+          <DialogFooter className="manager-details-footer flex-shrink-0 gap-2 sm:gap-2">
+            <Button type="button" variant="outline" onClick={() => setViewingManager(null)} className="dashboard-modal-cancel rounded-xl">Close</Button>
+            {viewingManager && <Button type="button" onClick={() => { const manager = viewingManager; setViewingManager(null); openEditDialog(manager) }} className="dashboard-modal-submit rounded-xl">Edit</Button>}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

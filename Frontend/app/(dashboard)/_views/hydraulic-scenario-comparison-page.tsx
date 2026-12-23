@@ -29,6 +29,7 @@ import { PALETTE } from "@/lib/palette"
 import { usePageAccess } from "@/hooks/use-page-access"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/shared/page-header"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 type ScenarioListItem = {
   id: string
@@ -343,16 +344,28 @@ export default function HydraulicScenarioComparisonPage() {
         <div>
           <label className="text-sm font-semibold">Utility</label>
           {currentUser?.role === "admin" ? (
-            <select value={utilityId} onChange={(event) => { setUtilityId(event.target.value); setDmaId("") }} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3">
-              <option value="">Select utility</option>{visibleUtilities.map((utility) => <option key={utility.id} value={utility.id}>{utility.name}</option>)}
-            </select>
+            <Select value={utilityId} onValueChange={(value) => { setUtilityId(value === "__none__" ? "" : value); setDmaId("") }}>
+              <SelectTrigger className="mt-2 h-11 w-full rounded-md px-3">
+                <SelectValue placeholder="Select utility" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">Select utility</SelectItem>
+                {visibleUtilities.map((utility) => <SelectItem key={utility.id} value={utility.id}>{utility.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           ) : <div className="mt-2 flex h-11 items-center rounded-md border border-input px-3">{currentUser?.utilityName || "Assigned utility"}</div>}
         </div>
         <div>
           <label className="text-sm font-semibold">DMA</label>
-          <select value={dmaId} onChange={(event) => setDmaId(event.target.value)} disabled={!utilityId || currentUser?.role === "dma_manager"} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 disabled:opacity-60">
-            <option value="">Select DMA</option>{visibleDmas.map((dma) => <option key={dma.id} value={dma.id}>{dma.name}</option>)}
-          </select>
+          <Select value={dmaId} onValueChange={(value) => setDmaId(value === "__none__" ? "" : value)} disabled={!utilityId || currentUser?.role === "dma_manager"}>
+            <SelectTrigger className="mt-2 h-11 w-full rounded-md px-3">
+              <SelectValue placeholder="Select DMA" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">Select DMA</SelectItem>
+              {visibleDmas.map((dma) => <SelectItem key={dma.id} value={dma.id}>{dma.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
       </section>
 

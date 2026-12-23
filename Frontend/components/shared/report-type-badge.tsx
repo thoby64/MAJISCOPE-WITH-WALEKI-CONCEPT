@@ -14,12 +14,12 @@ const REPORT_TYPE_META = {
   },
 } as const
 
-export function ReportTypeBadge({ type }: { type?: ReportType | string | null }) {
+export function ReportTypeBadge({ type, className }: { type?: ReportType | string | null; className?: string }) {
   const normalized = type === "non_leakage" ? "non_leakage" : "leakage"
-  const { label, Icon, className } = REPORT_TYPE_META[normalized]
+  const { label, Icon, className: toneClassName } = REPORT_TYPE_META[normalized]
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${toneClassName} ${className ?? ""}`}>
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{label}</span>
     </span>

@@ -117,9 +117,9 @@ export default function WaterSourceSensorDataPage() {
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") router.push(`/dashboard/sensor-data/water-sources/${source.id}`)
                 }}
-                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-shadow hover:shadow-md"
+                className="sensor-asset-card sensor-water-source-card group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-all hover:-translate-y-0.5"
               >
-                <CardContent className="p-5">
+                <CardContent className="sensor-asset-card__content p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="truncate font-semibold text-foreground">{source.name || source.sourceKey}</h2>
@@ -129,9 +129,9 @@ export default function WaterSourceSensorDataPage() {
                       </p>
                       <p className="mt-1 text-xs capitalize text-muted-foreground">{source.sourceType?.replaceAll("_", " ") || "Water source"}</p>
                     </div>
-                    <span className="rounded-xl bg-sky-50 p-2.5 text-sky-700"><Waves className="h-5 w-5" /></span>
+                    <span className="sensor-water-source-icon rounded-xl bg-sky-50 p-2.5 text-sky-700"><Waves className="h-5 w-5" strokeWidth={1.8} /></span>
                   </div>
-                  <div className="mt-5 flex items-end justify-between gap-3">
+                  <div className="sensor-water-source-summary mt-5 flex items-end justify-between gap-3">
                     <div>
                       <p className="text-xs text-muted-foreground">Installed sensors</p>
                       <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">

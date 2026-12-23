@@ -151,7 +151,7 @@ export default function WaterQualityAnalyticsPage() {
 
   if (!sensorId) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Select a sensor to view analytics.</CardContent></Card>
 
-  return <div className="flex min-w-0 flex-col gap-6">
+  return <div className="sensor-analytics-page flex min-w-0 flex-col gap-6">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <Button variant="ghost" onClick={() => router.push(`/dashboard/sensor-data/${storageFacilityId}?sensor=${sensorId}`)} className="mb-2 -ml-2 h-8 rounded-lg px-2 text-sm text-muted-foreground"><ArrowLeft className="mr-1.5 h-4 w-4" />Back to sensor details</Button>
@@ -170,7 +170,7 @@ export default function WaterQualityAnalyticsPage() {
         {parameterKeys.length ? <div className="flex flex-wrap gap-2">{parameterKeys.map((key) => <Button key={key} size="sm" variant={key === parameter ? "default" : "outline"} onClick={() => setParameter(key)} className="rounded-lg">{PARAMS[key]?.label ?? key}{PARAMS[key]?.unit ? ` · ${PARAMS[key].unit}` : ""}</Button>)}</div> : <p className="text-sm text-muted-foreground">No water quality parameters have readings in this period.</p>}
       </CardContent></Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="sensor-analytics-kpis grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <MonitoringMetric icon={FlaskConical} title={`Latest ${parameterLabel}`} value={latestValue == null ? "—" : `${latestValue.toFixed(2)}${unit ? ` ${unit}` : ""}`} detail={readings.at(-1) ? formatTanzaniaDateTime(readings.at(-1)!.occurredAt) : "No readings"} />
         <MonitoringMetric icon={Activity} title="Period average" value={average == null ? "—" : `${average.toFixed(2)}${unit ? ` ${unit}` : ""}`} detail={`${measuredCount} readings with this parameter`} />
         <MonitoringMetric icon={Activity} title="Period range" value={minimum == null || maximum == null ? "—" : `${minimum.toFixed(2)}–${maximum.toFixed(2)}${unit ? ` ${unit}` : ""}`} detail="Minimum to maximum observed" />
@@ -199,7 +199,7 @@ export default function WaterQualityAnalyticsPage() {
             const measured = keyPoints.filter((point) => point.value != null)
             const latest = measured.at(-1)?.value
             const chartColor = ["#0891b2", "#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777"][index % 6]
-            return <Card key={key} className={`border-border bg-card shadow-sm ${parameter === key ? "ring-1 ring-cyan-600/40" : ""}`}>
+            return <Card key={key} className={`border-border bg-card shadow-sm ${parameter === key ? "sensor-chart-selected" : ""}`}>
               <CardContent className="p-4">
                 <button type="button" onClick={() => setParameter(key)} className="mb-2 flex w-full items-start justify-between gap-3 text-left">
                   <span><span className="block text-sm font-semibold text-foreground">{meta?.label ?? key}</span><span className="text-xs text-muted-foreground">{measured.length} readings{meta?.unit ? ` · ${meta.unit}` : ""}</span></span>

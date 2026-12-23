@@ -168,7 +168,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="sensor-analytics-page flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Button
@@ -231,7 +231,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
               ) : <p className="text-sm text-muted-foreground">No quality parameters were recorded in this period.</p>}
             </CardContent></Card>
           )}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sensor-analytics-kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Summary title={`Latest ${metricName}`} value={values.length ? `${values.at(-1)!.toFixed(2)}${unit ? ` ${unit}` : ""}` : "—"} detail={latest ? formatTanzaniaDateTime(latest.occurredAt) : "No readings"} />
             <Summary title="Period average" value={average == null ? "—" : `${average.toFixed(2)}${unit ? ` ${unit}` : ""}`} detail={`${values.length} readings`} />
             <Summary title="Minimum" value={minimum == null ? "—" : `${minimum.toFixed(2)}${unit ? ` ${unit}` : ""}`} detail="Lowest observed value" />
@@ -278,7 +278,7 @@ export default function WaterSourceAnalyticsPage({ category }: { category: Senso
                     const latestValue = measured.at(-1)?.value
                     const chartColor = ["#0891b2", "#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777"][index % 6]
                     return (
-                      <Card key={key} className={`border-border bg-card shadow-sm ${parameter === key ? "ring-1 ring-cyan-600/40" : ""}`}>
+                      <Card key={key} className={`border-border bg-card shadow-sm ${parameter === key ? "sensor-chart-selected" : ""}`}>
                         <CardContent className="p-4">
                           <button type="button" onClick={() => setParameter(key)} className="mb-2 flex w-full items-start justify-between gap-3 text-left">
                             <span>

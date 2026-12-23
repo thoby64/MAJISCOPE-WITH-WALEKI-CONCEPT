@@ -98,7 +98,7 @@ export default function WaterLevelAnalyticsPage() {
   if (!sensorId) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Select a sensor to view analytics.</CardContent></Card>
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="sensor-analytics-page flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Button variant="ghost" onClick={() => router.push(`/dashboard/sensor-data/${storageFacilityId}?sensor=${sensorId}`)} className="mb-2 -ml-2 h-8 rounded-lg px-2 text-sm text-muted-foreground">
@@ -117,7 +117,7 @@ export default function WaterLevelAnalyticsPage() {
       {loading && readings.length > 0 && <p role="status" className="text-sm text-muted-foreground">Refreshing readings…</p>}
       {error && <Card className="border-destructive/30 bg-destructive/5"><CardContent className="p-4 text-sm text-destructive">{error}{readings.length > 0 && " Showing the last loaded readings."}</CardContent></Card>}
       {loading && !readings.length ? <Card><CardContent className="p-12 text-center text-sm text-muted-foreground">Loading sensor history…</CardContent></Card> : <>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="sensor-analytics-kpis grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MonitoringMetric icon={Droplets} title="Current water level" value={latest?.waterLevelM != null ? `${latest.waterLevelM.toFixed(2)} m` : "—"} detail={latest ? formatTanzaniaDateTime(latest.occurredAt) : "No readings yet"} />
           <MonitoringMetric icon={Activity} title="Change in period" value={`${stats.change > 0 ? "+" : ""}${stats.change.toFixed(2)} m`} detail={insight} trend={stats.change} />
           <MonitoringMetric icon={Waves} title="Average level" value={`${stats.average.toFixed(2)} m`} detail={`${readings.length.toLocaleString()} readings`} />

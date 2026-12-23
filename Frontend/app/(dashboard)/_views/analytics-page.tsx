@@ -49,6 +49,21 @@ const DATE_FILTERS: { value: DateFilter; label: string }[] = [
 ]
 
 const CHART_AXIS_TICK = { fill: "var(--chart-axis-text)", fontSize: 11 }
+const CHART_HOVER_CURSOR = { fill: "hsl(var(--dashboard-tone-hover) / 0.55)" }
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: "hsl(var(--dashboard-tone-panel))",
+  border: "1px solid hsl(var(--dashboard-tone-border) / 0.8)",
+  borderRadius: "12px",
+  color: "hsl(var(--dashboard-tone-ink))",
+  boxShadow: "0 12px 28px -16px rgba(20,42,60,0.28)",
+  padding: "10px 12px",
+}
+const CHART_TOOLTIP_LABEL_STYLE = {
+  color: "hsl(var(--dashboard-tone-ink))",
+  fontWeight: 600,
+  marginBottom: "4px",
+}
+const CHART_TOOLTIP_ITEM_STYLE = { color: "hsl(var(--dashboard-tone-muted))" }
 
 function passesDateFilter(dateValue: string | undefined, filter: DateFilter) {
   if (filter === "all") return true
@@ -327,7 +342,7 @@ export default function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis type="number" tick={CHART_AXIS_TICK} />
                 <YAxis type="category" dataKey="name" width={120} tick={CHART_AXIS_TICK} />
-                <Tooltip />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} cursor={CHART_HOVER_CURSOR} />
                 <Bar dataKey="count" fill={PALETTE.chart.chart1} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -344,7 +359,7 @@ export default function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis type="number" tick={CHART_AXIS_TICK} />
                 <YAxis type="category" dataKey="name" width={90} tick={CHART_AXIS_TICK} />
-                <Tooltip />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} cursor={CHART_HOVER_CURSOR} />
                 <Bar dataKey="count" fill={PALETTE.chart.chart3} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -383,6 +398,10 @@ export default function AnalyticsPage() {
                       ))}
                     </Pie>
                     <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      cursor={CHART_HOVER_CURSOR}
                       formatter={(value: number, _name, props) => [
                         `${value.toLocaleString()} (${props.payload.percentage}%)`,
                         props.payload.name,
@@ -422,7 +441,7 @@ export default function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="name" tick={CHART_AXIS_TICK} />
                 <YAxis tick={CHART_AXIS_TICK} />
-                <Tooltip />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} cursor={CHART_HOVER_CURSOR} />
                 <Bar dataKey="count" fill={PALETTE.chart.chart1} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -440,7 +459,7 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis dataKey="name" tick={CHART_AXIS_TICK} interval={0} angle={-20} textAnchor="end" height={70} />
               <YAxis tick={CHART_AXIS_TICK} />
-              <Tooltip />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} cursor={CHART_HOVER_CURSOR} />
               <Bar dataKey="count" fill={PALETTE.chart.chart5} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -457,7 +476,7 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis dataKey="month" tick={CHART_AXIS_TICK} />
               <YAxis tick={CHART_AXIS_TICK} />
-              <Tooltip />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} cursor={CHART_HOVER_CURSOR} />
               <Line type="monotone" dataKey="count" stroke={PALETTE.chart.chart2} strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>

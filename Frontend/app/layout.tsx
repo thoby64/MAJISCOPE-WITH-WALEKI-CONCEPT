@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description:
     "Government-grade water leakage reporting and management platform for South African municipalities",
   icons: {
-    icon: "/favicon.ico",
+    icon: "/favicon.ico?v=2",
   },
 }
 

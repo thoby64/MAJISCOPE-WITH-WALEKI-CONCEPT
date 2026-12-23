@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { faEye, faXmark } from "@fortawesome/free-solid-svg-icons"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
   Activity,
   AlertTriangle,
@@ -19,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { apiClient } from "@/lib/api-client"
+import { SummaryMetricCard } from "@/components/shared/summary-metric-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -116,7 +119,7 @@ function formatValue(value: unknown) {
 
 function DetailRow({ label, value }: { label: string; value: unknown }) {
   return (
-    <div className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+    <div className="logs-detail-row rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{label}</p>
       <p className="mt-1 break-words text-sm font-medium text-slate-900 dark:text-slate-100">{formatValue(value)}</p>
     </div>
@@ -135,7 +138,7 @@ function SummaryPanel({
   secondary?: unknown
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    <div className="logs-detail-panel rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex items-start gap-2">
         <Icon className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" />
         <div className="min-w-0">
@@ -153,7 +156,7 @@ function SummaryPanel({
 function JsonBlock({ title, value }: { title: string; value?: Record<string, unknown> | null }) {
   if (!value || Object.keys(value).length === 0) return null
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/60">
+    <div className="logs-detail-json rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/60">
       <div className="mb-2 flex items-center gap-2">
         <FileJson className="h-4 w-4 text-sky-600 dark:text-sky-300" />
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{title}</p>
@@ -291,43 +294,11 @@ export default function ActivityLogsPage() {
         </Button>
       </div>
 
-      <div className="content-metric-grid grid gap-3 md:grid-cols-4">
-        <Card className="">
-          <CardContent className="p-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
-              <Activity className="h-4 w-4 text-sky-600 dark:text-sky-300" />
-              Loaded Logs
-            </p>
-            <p className="mt-2 text-3xl font-bold text-slate-950 dark:text-white">{logs.length}</p>
-          </CardContent>
-        </Card>
-        <Card className="">
-          <CardContent className="p-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              Successful
-            </p>
-            <p className="mt-2 text-3xl font-bold text-emerald-600">{stats.successful}</p>
-          </CardContent>
-        </Card>
-        <Card className="">
-          <CardContent className="p-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
-              <XCircle className="h-4 w-4 text-rose-600" />
-              Failed
-            </p>
-            <p className="mt-2 text-3xl font-bold text-rose-600">{stats.failed}</p>
-          </CardContent>
-        </Card>
-        <Card className="">
-          <CardContent className="p-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
-              <ShieldCheck className="h-4 w-4 text-sky-600 dark:text-sky-300" />
-              Auth Events
-            </p>
-            <p className="mt-2 text-3xl font-bold text-sky-600">{stats.auth}</p>
-          </CardContent>
-        </Card>
+      <div className="sample-page-kpis logs-summary-kpis" aria-label="Activity log summary">
+        <SummaryMetricCard label="Loaded Logs" value={logs.length} icon={Activity} tone="slate" />
+        <SummaryMetricCard label="Successful" value={stats.successful} icon={CheckCircle2} tone="blue" />
+        <SummaryMetricCard label="Failed" value={stats.failed} icon={XCircle} tone="red" />
+        <SummaryMetricCard label="Auth Events" value={stats.auth} icon={ShieldCheck} tone="amber" />
       </div>
 
       <Card className="">
@@ -394,7 +365,19 @@ export default function ActivityLogsPage() {
                     <td data-label="Status"><span className={cn("inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-semibold", normalizedStatus(log.status) === "failed" ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200")}>
                       {normalizedStatus(log.status)}
                     </span></td>
-                    <td data-label="Open" className="text-right"><Button variant="outline" size="sm" onClick={() => setSelectedLog(log)}>Details</Button></td>
+                    <td data-label="Open" className="text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="logs-icon-button"
+                        aria-label={`View details for ${prettyLabel(log.action)}`}
+                        title="View details"
+                        onClick={() => setSelectedLog(log)}
+                      >
+                        <FontAwesomeIcon icon={faEye} aria-hidden="true" />
+                      </Button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -427,7 +410,17 @@ export default function ActivityLogsPage() {
                   ) : null}
                 </div>
               </div>
-              <Button variant="outline" onClick={() => setSelectedLog(null)}>Close</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="logs-icon-button logs-icon-button--close"
+                aria-label="Close log details"
+                title="Close"
+                onClick={() => setSelectedLog(null)}
+              >
+                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+              </Button>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
@@ -458,12 +451,12 @@ export default function ActivityLogsPage() {
             </div>
 
             {selectedLog.error_message ? (
-              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+              <div className="logs-detail-error mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                 {selectedLog.error_message}
               </div>
             ) : null}
 
-            <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <div className="logs-detail-panel mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <div className="mb-3 flex items-center gap-2">
                 <Info className="h-4 w-4 text-sky-600 dark:text-sky-300" />
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Audit Columns</p>

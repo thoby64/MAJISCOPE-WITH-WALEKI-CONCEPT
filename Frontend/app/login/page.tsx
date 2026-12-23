@@ -160,7 +160,7 @@ export default function LoginPage() {
             <div className="absolute inset-0 animate-ping rounded-full bg-[#62d4c4]/20" style={{ animationDuration: "3s" }} />
             <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-3xl bg-white/10 shadow-2xl shadow-[#168d88]/30 backdrop-blur-sm">
               <Image
-                src="/majiscope.png"
+                src="/majiscope.png?v=2"
                 alt="MajiScope Logo"
                 width={112}
                 height={112}
@@ -177,16 +177,16 @@ export default function LoginPage() {
             key={currentImageIndex}
             className="mt-5 animate-fade-in max-w-sm text-center font-serif"
           >
-            <span aria-hidden="true" className="mr-1.5 text-2xl leading-none text-[#9fe2d7]">&ldquo;</span>
+            <span aria-hidden="true" className="mr-1.5 text-2xl leading-none text-[#7fb2ee]">&ldquo;</span>
             <span className="font-bold italic tracking-wide">
-              <span className="bg-gradient-to-r from-[#9be5d6] via-[#60c9c8] to-[#a9e2d8] bg-clip-text text-transparent drop-shadow-lg">
+              <span className="bg-gradient-to-r from-[#7fb2ee] via-[#5b9be8] to-[#a9c9f2] bg-clip-text text-transparent drop-shadow-lg">
                 {SLOGANS[(currentImageIndex) % SLOGANS.length].first}
               </span>{" "}
               <span className="text-white drop-shadow-lg">
                 {SLOGANS[(currentImageIndex) % SLOGANS.length].second}
               </span>
             </span>
-            <span aria-hidden="true" className="ml-1.5 text-2xl leading-none text-[#9fe2d7]">&rdquo;</span>
+            <span aria-hidden="true" className="ml-1.5 text-2xl leading-none text-[#7fb2ee]">&rdquo;</span>
           </blockquote>
         </div>
 
@@ -276,7 +276,7 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="mt-2 h-12 w-full rounded-xl bg-gradient-to-r from-[#087e83] via-[#168d95] to-[#39a99a] text-sm font-semibold text-white shadow-lg shadow-[#087e83]/25 transition-all duration-300 hover:shadow-[#087e83]/40 hover:brightness-110 disabled:opacity-50"
+                className="mt-2 h-12 w-full rounded-xl bg-gradient-to-r from-[#1f5fa8] via-[#2f7bd0] to-[#5b9be8] text-sm font-semibold text-white shadow-lg shadow-[#1f5fa8]/30 transition-all duration-300 hover:shadow-[#1f5fa8]/45 hover:brightness-110 disabled:opacity-50"
                 disabled={isLoading}
               >
                 {isLoading ? (
@@ -298,7 +298,7 @@ export default function LoginPage() {
             <span className="text-white/30">MajiScope</span>
             <span aria-hidden="true" className="mx-1.5 text-white/20">&middot;</span>
             <span className="font-bold italic">
-              <span className="bg-gradient-to-r from-[#9be5d6] via-[#60c9c8] to-[#a9e2d8] bg-clip-text text-transparent">Smart Water.</span>{" "}
+              <span className="bg-gradient-to-r from-[#7fb2ee] via-[#5b9be8] to-[#a9c9f2] bg-clip-text text-transparent">Smart Water.</span>{" "}
               <span className="text-white/70">Informed Management.</span>
             </span>
             <span aria-hidden="true" className="mx-1.5 text-white/20">&middot;</span>
@@ -320,7 +320,7 @@ export default function LoginPage() {
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-300",
                   index === currentImageIndex
-                    ? "w-6 bg-gradient-to-r from-[#37b8ae] to-[#70d6c8]"
+                    ? "w-6 bg-gradient-to-r from-[#1f5fa8] via-[#2f7bd0] to-[#5b9be8]"
                     : "w-1.5 bg-white/30 hover:bg-white/50"
                 )}
                 aria-label={`Go to slide ${index + 1}`}

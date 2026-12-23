@@ -460,7 +460,7 @@ export default function UtilityFormPage({ mode, utilityId }: UtilityFormPageProp
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="utility-form-page flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Button asChild variant="outline" className="rounded-xl">

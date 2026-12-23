@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Activity, ArrowUpRight, Building2, Clock3, Database, Droplets, FlaskConical, Gauge, MapPin, RefreshCw, Waves } from "lucide-react"
+import { Activity, ArrowLeft, ArrowUpRight, Building2, Clock3, Database, Droplets, FlaskConical, Gauge, MapPin, RefreshCw, Waves } from "lucide-react"
 import { InfrastructureIcon } from "@/components/icons/infrastructure-icon"
 import { useAuthStore } from "@/store/auth-store"
 import { useDataStore, type SensorCategory, type SensorSnap, type StorageFacilitySnap } from "@/store/data-store"
@@ -266,6 +266,9 @@ export default function SensorDataPage() {
           void fetchSensors()
           void fetchStorageFacilities()
         }}
+        secondaryActionLabel="Back to sensor data"
+        secondaryActionIcon={ArrowLeft}
+        onSecondaryAction={() => router.push("/dashboard/sensor-data")}
       />
 
       {/* Filters */}
@@ -370,9 +373,9 @@ export default function SensorDataPage() {
                     openStorageFacility(storageFacility.id)
                   }
                 }}
-                className="utility-directory-card group cursor-pointer overflow-hidden rounded-[22px] transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700/35 dark:focus-visible:ring-cyan-300/30"
+                className="sensor-asset-card sensor-storage-card utility-directory-card group cursor-pointer overflow-hidden rounded-[22px] transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700/35 dark:focus-visible:ring-cyan-300/30"
               >
-                <CardContent className="flex h-full flex-col p-4 sm:p-5">
+                <CardContent className="sensor-asset-card__content flex h-full flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <InfrastructureIcon assetType="storage_facilities" className="h-7 w-7 shrink-0 text-cyan-700 dark:text-cyan-300" />
@@ -386,12 +389,12 @@ export default function SensorDataPage() {
                         </p>
                       </div>
                     </div>
-                    <span className={cn("shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold", status.tone)}>
+                    <span className={cn("sensor-asset-status shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold", status.tone)}>
                       {status.label}
                     </span>
                   </div>
 
-                  <div className="mt-4 grid min-h-[64px] grid-cols-2 gap-2">
+                  <div className="sensor-asset-metrics mt-4 grid min-h-[64px] grid-cols-2 gap-2">
                     {waterLevel !== null && (
                       <div className="storage-facility-metric">
                         <Waves className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />

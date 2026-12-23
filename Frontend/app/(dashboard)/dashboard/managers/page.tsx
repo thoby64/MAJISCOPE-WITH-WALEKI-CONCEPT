@@ -99,6 +99,7 @@ export default function UtilityManagersPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingManager, setEditingManager] = useState<Manager | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [unassignManager, setUnassignManager] = useState<Manager | null>(null)
   const [viewingManager, setViewingManager] = useState<Manager | null>(null)
   const [resendingInviteId, setResendingInviteId] = useState<string | null>(null)
 
@@ -218,6 +219,7 @@ export default function UtilityManagersPage() {
       }
 
       toast.success("Manager unassigned from utility successfully")
+      setUnassignManager(null)
       await fetchManagers()
       await fetchUtilities()
     } catch (error) {
@@ -427,7 +429,7 @@ export default function UtilityManagersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="manager-directory-page flex flex-col gap-6">
       {/* Modern Header with Stats */}
       <div className="flex flex-col gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -448,7 +450,7 @@ export default function UtilityManagersPage() {
         </div>
 
         {/* Stats Cards */}
-        <div className="content-metric-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="manager-summary-strip sample-page-kpis content-metric-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
           <SummaryMetricCard label="Total Managers" value={totalManagers} icon={Users} tone="slate" />
           <SummaryMetricCard label="Active Managers" value={activeManagers} icon={CheckCircle2} tone="blue" />
           <SummaryMetricCard label="Assigned to Utilities" value={assignedManagers} icon={WaterUtilityIcon} tone="slate" />
@@ -479,7 +481,7 @@ export default function UtilityManagersPage() {
       </div>
 
       {/* Modern Table */}
-      <Card className="border-slate-200/60 shadow-lg shadow-slate-200/20 overflow-hidden">
+      <Card className="manager-list-surface border-0 shadow-lg shadow-slate-200/20 overflow-hidden">
         <CardContent className="p-0">
           <div className="space-y-3 p-4 md:hidden">
             {filteredManagers.length === 0 ? (
@@ -505,7 +507,7 @@ export default function UtilityManagersPage() {
                 <div
                   key={manager.id}
                   className={cn(
-                    "rounded-2xl border p-4 shadow-sm",
+                    "manager-record-card rounded-2xl border p-4 shadow-sm",
                     isInactive ? "border-red-200 bg-red-50/40" : "border-slate-200 bg-white"
                   )}
                 >
@@ -539,7 +541,7 @@ export default function UtilityManagersPage() {
                     <Button variant="outline" size="sm" onClick={() => setViewingManager(manager)}><Eye className="mr-2 h-4 w-4" />Details</Button>
                     <Button variant="outline" size="sm" onClick={() => openEditDialog(manager)}><Pencil className="mr-2 h-4 w-4" />Edit</Button>
                     {manager.onboardingStatus !== "completed" ? <Button variant="outline" size="sm" onClick={() => handleResendInvite(manager.id)}><Send className="mr-2 h-4 w-4" />Resend</Button> : null}
-                    {manager.utilityId ? <Button variant="outline" size="sm" className="text-amber-600" onClick={() => handleUnassign(manager.id)}><MapPin className="mr-2 h-4 w-4" />Unassign</Button> : null}
+                    {manager.utilityId ? <Button variant="outline" size="sm" className="text-amber-600" onClick={() => setUnassignManager(manager)}><MapPin className="mr-2 h-4 w-4" />Unassign</Button> : null}
                     <Button variant="outline" size="sm" className="text-red-600" onClick={() => setDeleteId(manager.id)}><Trash2 className="mr-2 h-4 w-4" />Delete</Button>
                   </div>
                 </div>
@@ -694,7 +696,7 @@ export default function UtilityManagersPage() {
                               )}
                               {manager.utilityId && (
                                 <DropdownMenuItem
-                                  onClick={() => handleUnassign(manager.id)}
+                                  onClick={() => setUnassignManager(manager)}
                                   className="text-amber-600 focus:text-amber-600 focus:bg-amber-50 rounded-lg gap-2 cursor-pointer"
                                 >
                                   <MapPin className="h-4 w-4" />
@@ -723,22 +725,14 @@ export default function UtilityManagersPage() {
 
       {/* Modern Create/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (open) setDialogOpen(true); else closeEditor() }}>
-        <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
+        <DialogContent className="manager-page-dialog manager-edit-dialog sm:max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader className="flex-shrink-0">
-            <DialogTitle className="flex items-center gap-2 text-xl">
-              <div className="dashboard-modal-accent h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-                {editingManager ? (
-                  <Pencil className="h-4 w-4 text-white" />
-                ) : (
-                  <Plus className="h-4 w-4 text-white" />
-                )}
-              </div>
-              {editingManager ? "Edit Utility Manager" : "Invite Utility Manager"}
-            </DialogTitle>
+            <DialogTitle className="text-xl">{editingManager ? "Edit Utility Manager" : "Invite Utility Manager"}</DialogTitle>
+            {editingManager && <p className="dashboard-modal-description text-sm">Update details, utility and access for {editingManager.name}</p>}
           </DialogHeader>
-          <div className="flex flex-col gap-5 py-4 overflow-y-auto flex-1 min-h-0">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="utility-manager-email" className="text-sm font-medium text-slate-700">Email</Label>
+          <div className="manager-edit-fields grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 py-4 overflow-y-auto flex-1 min-h-0">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="utility-manager-email" className="text-xs font-semibold text-slate-700">Email <span className="text-rose-500">*</span></Label>
               <Input
                 id="utility-manager-email"
                 name="utility-manager-contact-email"
@@ -747,38 +741,38 @@ export default function UtilityManagersPage() {
                 value={formEmail}
                 onChange={(e) => setFormEmail(e.target.value)}
                 placeholder="e.g., john@example.com"
-                className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15"
+                className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20"
               />
             </div>
             {editingManager && (
               <>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="manager-name" className="text-sm font-medium text-slate-700">Full Name</Label>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="manager-name" className="text-xs font-semibold text-slate-700">Full Name <span className="text-rose-500">*</span></Label>
                   <Input
                     id="manager-name"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     placeholder="e.g., John Smith"
-                    className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15"
+                    className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="manager-phone" className="text-sm font-medium text-slate-700">Phone</Label>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="manager-phone" className="text-xs font-semibold text-slate-700">Phone</Label>
                   <Input
                     id="manager-phone"
                     type="tel"
                     value={formPhone}
                     onChange={(e) => setFormPhone(e.target.value)}
                     placeholder="e.g., +255 22 211 0001"
-                    className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15"
+                    className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </>
             )}
-            <div className="flex flex-col gap-2">
-              <Label className="text-sm font-medium text-slate-700">Assigned Utility</Label>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-semibold text-slate-700">Assigned Utility</Label>
               <Select value={formUtilityId} onValueChange={setFormUtilityId}>
-                <SelectTrigger className="h-11  rounded-xl">
+                <SelectTrigger className="h-11 rounded-xl border-0">
                   <SelectValue placeholder={availableUtilities.length === 0 ? "No unassigned utilities available" : "Select a utility"} />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -801,10 +795,10 @@ export default function UtilityManagersPage() {
                 </p>
               )}
             </div>
-            <div className="flex flex-col gap-2">
-              <Label className="text-sm font-medium text-slate-700">Status</Label>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-semibold text-slate-700">Status</Label>
               <Select value={formStatus} onValueChange={setFormStatus}>
-                <SelectTrigger className="h-11  rounded-xl">
+                <SelectTrigger className="h-11 rounded-xl border-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -825,19 +819,18 @@ export default function UtilityManagersPage() {
             </div>
             
             {editingManager ? (
-              <div className="border-t border-slate-200 pt-4">
-                <Label className="flex items-center gap-2 mb-3 text-sm font-medium text-slate-700">
-                  <Lock className="h-4 w-4" />
-                  Change Password (leave blank to keep current)
+              <div className="manager-password-fields col-span-full mt-1 pt-3">
+                <Label className="flex items-center gap-1 mb-3 text-xs font-semibold text-slate-700">
+                  Change password <span className="font-normal text-slate-500">(optional, leave blank to keep current)</span>
                 </Label>
-                <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 gap-3">
                   <div className="relative">
                     <Input
                       type={showPassword ? "text" : "password"}
                       value={formPassword}
                       onChange={(e) => setFormPassword(e.target.value)}
                       placeholder="Enter new password (optional)"
-                      className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15 pr-10"
+                      className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20 pr-10"
                     />
                     <Button
                       type="button"
@@ -854,12 +847,12 @@ export default function UtilityManagersPage() {
                     value={formConfirmPassword}
                     onChange={(e) => setFormConfirmPassword(e.target.value)}
                     placeholder="Confirm password"
-                    className="h-11  rounded-xl focus:border-primary/50 focus:ring-primary/15"
+                    className="h-11 rounded-xl border-0 focus:border-0 focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </div>
             ) : (
-              <div className="dashboard-modal-note rounded-xl border border-dashed border-primary/25 bg-secondary/70 p-4 text-sm text-slate-600">
+              <div className="dashboard-modal-note col-span-full rounded-xl border-0 p-4 text-sm text-slate-600">
                 The system will send this manager a secure setup link so they can finish their own profile and password.
               </div>
             )}
@@ -890,40 +883,63 @@ export default function UtilityManagersPage() {
 
       {/* Delete Confirmation */}
       <ConfirmDialog
+        className="manager-page-dialog manager-delete-dialog"
         open={!!deleteId}
         onOpenChange={() => setDeleteId(null)}
-        title="Delete Utility Manager"
-        description="Are you sure you want to delete this Utility Manager? This action cannot be undone."
-        confirmLabel="Delete Manager"
+        title="Delete utility manager?"
+        description=""
+        confirmLabel="Delete manager"
+        cancelLabel="Keep manager"
+        hideIcon
         onConfirm={handleDelete}
+      >
+        {(() => {
+          const manager = managers.find((item) => item.id === deleteId)
+          if (!manager) return null
+          const setupLabel = manager.onboardingStatus === "completed" ? "Active account" : manager.onboardingStatus === "expired" ? "Setup link expired" : "Pending Setup"
+          return <div className="flex flex-col gap-3">
+            <div className="dashboard-modal-profile flex items-center gap-3 rounded-2xl p-4">
+              <Avatar className="h-10 w-10"><AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">{getInitials(manager.name || manager.email)}</AvatarFallback></Avatar>
+              <div className="min-w-0"><p className="text-sm font-semibold">{setupLabel}</p><p className="dashboard-modal-description truncate text-xs">{manager.email}</p></div>
+            </div>
+            <div className="manager-delete-warning rounded-2xl px-4 py-3 text-sm">This deletes the account and removes them from {utilities.find((utility) => utility.id === manager.utilityId)?.name || "their utility"}. This can’t be undone.</div>
+          </div>
+        })()}
+      </ConfirmDialog>
+      <ConfirmDialog
+        className="manager-page-dialog"
+        open={!!unassignManager}
+        onOpenChange={(open) => { if (!open) setUnassignManager(null) }}
+        title="Unassign Utility"
+        description={unassignManager
+          ? `Unassign ${unassignManager.name} from ${utilities.find((utility) => utility.id === unassignManager.utilityId)?.name || "their utility"}? They will no longer manage that utility.`
+          : "This manager will no longer manage the assigned utility."}
+        confirmLabel="Unassign Utility"
+        onConfirm={() => unassignManager ? handleUnassign(unassignManager.id) : undefined}
+        variant="warning"
       />
 
       {/* View Details Modal */}
       <Dialog open={!!viewingManager} onOpenChange={() => setViewingManager(null)}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-xl">
-              <div className="dashboard-modal-accent h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-                <Eye className="h-5 w-5 text-white" />
-              </div>
-              Manager Details
-            </DialogTitle>
+        <DialogContent className="manager-page-dialog manager-details-dialog sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle className="text-xl">Utility manager Details</DialogTitle>
           </DialogHeader>
           {viewingManager && (
-            <div className="flex flex-col gap-6 py-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3 pr-1">
               {/* Manager Profile Card */}
               <Card className="dashboard-modal-panel dashboard-modal-profile">
-                <CardContent className="p-6">
-                  <div className="flex items-start gap-4">
-                    <Avatar className="h-16 w-16 shadow-lg ring-2 ring-cyan-200">
-                      <AvatarFallback className="text-xl font-bold bg-primary text-white">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-4">
+                    <Avatar className="h-14 w-14 shadow-lg">
+                      <AvatarFallback className="text-lg font-bold bg-primary text-primary-foreground">
                         {getInitials(viewingManager.name)}
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1">
-                      <h3 className="text-xl font-bold text-slate-800">{viewingManager.name}</h3>
-                      <p className="text-sm text-slate-500">Utility Manager</p>
-                      <div className="flex items-center gap-4 mt-3">
+                      <h3 className="text-lg font-bold text-slate-800">{viewingManager.name}</h3>
+                      <p className="text-xs text-slate-500">Utility manager</p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2">
                         <EntityStatusBadge status={(viewingManager.status as EntityStatus) ?? "active"} />
                         <div className="flex items-center gap-2 text-sm text-slate-600">
                           <Mail className="h-4 w-4" />
@@ -954,24 +970,21 @@ export default function UtilityManagersPage() {
                   <div className="flex flex-col gap-4">
                     {/* Utility Card */}
                     <Card className="dashboard-modal-panel">
-                      <CardContent className="p-5">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-                            <WaterUtilityIcon className="h-5 w-5 text-white" />
-                          </div>
+                      <CardContent className="p-4">
+                        <div className="flex items-center gap-3 mb-3">
                           <div>
-                            <h4 className="font-semibold text-slate-800">{utility.name}</h4>
-                            <p className="text-xs text-slate-500">Assigned Utility</p>
+                            <h4 className="font-bold text-slate-800">{utility.name}</h4>
+                            <p className="text-xs text-slate-500">Assigned utility</p>
                           </div>
                           <EntityStatusBadge status={utility.status} className="ml-auto" />
                         </div>
                         {utility.description && (
-                          <p className="text-sm text-slate-600 mb-4">{utility.description}</p>
+                          <p className="text-xs text-slate-600 mb-3">{utility.description}</p>
                         )}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div className="dashboard-modal-metrics grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-xl">
                           <div className="dashboard-modal-subpanel p-3">
                             <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                              <Layers className="h-3.5 w-3.5" />
+                              <MapPin className="h-3.5 w-3.5" />
                               DMAs
                             </div>
                             <p className="text-lg font-bold text-slate-800">{utilityDMAs.length}</p>
@@ -1004,9 +1017,9 @@ export default function UtilityManagersPage() {
                     {/* DMAs under this utility */}
                     {utilityDMAs.length > 0 && (
                       <Card className="dashboard-modal-panel">
-                        <CardContent className="p-5">
+                        <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-4">
-                            <Layers className="h-5 w-5 text-cyan-500" />
+                            <MapPin className="h-5 w-5 text-cyan-500" />
                             <h4 className="font-semibold text-slate-800">DMAs under {utility.name}</h4>
                           </div>
                           <div className="flex flex-col gap-2">
@@ -1015,7 +1028,7 @@ export default function UtilityManagersPage() {
                               const dmaEngineers = engineers.filter(e => e.dmaId === dma.id)
                               const dmaReports = reports.filter(r => r.dmaId === dma.id)
                               return (
-                                <div key={dma.id} className="dashboard-modal-subpanel p-4">
+                                <div key={dma.id} className="dashboard-modal-subpanel rounded-2xl p-3">
                                   <div className="flex items-center justify-between mb-2">
                                     <div className="flex items-center gap-2">
                                       <MapPin className="h-4 w-4 text-cyan-500" />
@@ -1047,8 +1060,15 @@ export default function UtilityManagersPage() {
                   </div>
                 )
               })()}
+              {!viewingManager.utilityId && (
+                <div className="dashboard-modal-panel rounded-2xl p-4 text-sm text-slate-500">No utility is currently assigned to this manager.</div>
+              )}
             </div>
           )}
+          <DialogFooter className="manager-details-footer flex-shrink-0 gap-2 sm:gap-2">
+            <Button type="button" variant="outline" onClick={() => setViewingManager(null)} className="dashboard-modal-cancel rounded-xl">Close</Button>
+            {viewingManager && <Button type="button" onClick={() => { const manager = viewingManager; setViewingManager(null); openEditDialog(manager) }} className="dashboard-modal-submit rounded-xl">Edit</Button>}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

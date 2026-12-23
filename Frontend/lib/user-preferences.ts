@@ -5,6 +5,8 @@ export interface WebUiPreferences {
   notificationRefreshSeconds: NotificationRefreshSeconds
   /** Manual open/closed choices per sidebar group id (e.g. "people"). */
   sidebarOpenGroups: Record<string, boolean>
+  /** Whether the dashboard map's summary panel is expanded. */
+  dashboardSummaryOpen: boolean
 }
 
 const STORAGE_KEY = "majiscope_web_ui_preferences_v1"
@@ -14,6 +16,7 @@ export const DEFAULT_WEB_UI_PREFERENCES: WebUiPreferences = {
   showHeaderStats: true,
   notificationRefreshSeconds: 60,
   sidebarOpenGroups: {},
+  dashboardSummaryOpen: true,
 }
 
 function normalizeRefreshSeconds(value: unknown): NotificationRefreshSeconds {
@@ -58,6 +61,10 @@ export function loadWebUiPreferences(): WebUiPreferences {
       showHeaderStats: parsed.showHeaderStats ?? DEFAULT_WEB_UI_PREFERENCES.showHeaderStats,
       notificationRefreshSeconds: normalizeRefreshSeconds(parsed.notificationRefreshSeconds),
       sidebarOpenGroups: normalizeSidebarOpenGroups(parsed.sidebarOpenGroups),
+      dashboardSummaryOpen:
+        typeof parsed.dashboardSummaryOpen === "boolean"
+          ? parsed.dashboardSummaryOpen
+          : DEFAULT_WEB_UI_PREFERENCES.dashboardSummaryOpen,
     }
   } catch {
     return DEFAULT_WEB_UI_PREFERENCES
@@ -74,6 +81,7 @@ export function saveWebUiPreferences(nextPreferences: Partial<WebUiPreferences>)
     showHeaderStats: Boolean(merged.showHeaderStats),
     notificationRefreshSeconds: normalizeRefreshSeconds(merged.notificationRefreshSeconds),
     sidebarOpenGroups: normalizeSidebarOpenGroups(merged.sidebarOpenGroups),
+    dashboardSummaryOpen: Boolean(merged.dashboardSummaryOpen),
   }
 
   if (typeof window !== "undefined") {

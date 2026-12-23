@@ -28,7 +28,7 @@ const formatLeakageType = (type: string) =>
     .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
     .join(" ")
 
-export function LeakageTypeBadge({ type }: { type?: LeakageType | string | null }) {
+export function LeakageTypeBadge({ type, className }: { type?: LeakageType | string | null; className?: string }) {
   const normalizedType = type || "unknown"
   const knownType = normalizedType as LeakageType
   const config = LEAKAGE_TYPE_CONFIG[knownType]
@@ -38,7 +38,7 @@ export function LeakageTypeBadge({ type }: { type?: LeakageType | string | null 
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none"
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${className ?? ""}`}
       style={{
         borderColor: `${color}55`,
         backgroundColor: `${color}14`,

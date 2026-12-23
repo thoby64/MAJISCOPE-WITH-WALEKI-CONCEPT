@@ -1,5 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  images: {
+    localPatterns: [
+      {
+        pathname: "/majiscope.png",
+      },
+    ],
+  },
   allowedDevOrigins: ["pineal-zelma-synchronistical.ngrok-free.dev"],
   devIndicators: false,
   typescript: {

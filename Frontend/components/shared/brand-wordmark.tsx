@@ -41,8 +41,8 @@ export function BrandWordmark({
   // Paint the glyphs directly: transparent background-clipped text can render
   // with a thinner weight in browsers, then change appearance on selection.
   const majiTone = theme === "dark"
-    ? "text-[#70cbc3]"
-    : "text-[#087e83]"
+    ? "text-[#7fb2ee]"
+    : "text-[#1f5fa8]"
 
   return (
     <span
@@ -75,8 +75,8 @@ export function BrandWordmark({
         >
           <defs>
             <linearGradient id={waveGradientId} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#168d91" />
-              <stop offset="48%" stopColor="#55c5bb" />
+              <stop offset="0%" stopColor={theme === "dark" ? "#7fb2ee" : "#1f5fa8"} />
+              <stop offset="48%" stopColor={theme === "dark" ? "#5b9be8" : "#2f7bd0"} />
               <stop offset="100%" stopColor={theme === "dark" ? "#ffffff" : "#18313c"} />
             </linearGradient>
           </defs>
