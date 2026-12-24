@@ -353,6 +353,16 @@ function buildNetworkPopupHtml(feature: Feature) {
 
 function createInfrastructureDivIcon(assetType: string, color: string) {
   const def = getInfrastructureIconDef(assetType)
+  if (assetType === "water_sources") {
+    return L.divIcon({
+      className: "majiscope-infrastructure-div-icon",
+      iconSize: [21, 21],
+      iconAnchor: [10.5, 10.5],
+      popupAnchor: [0, -10.5],
+      html: `<span style="display:flex;height:21px;width:21px;align-items:center;justify-content:center;color:${color};filter:drop-shadow(0 1px 2px rgba(15,23,42,.7));"><svg viewBox="${def.viewBox}" aria-hidden="true" style="height:19px;width:19px;">${infrastructureIconPathsHtml(assetType)}</svg></span>`,
+    })
+  }
+
   return L.divIcon({
     className: "majiscope-infrastructure-div-icon",
     iconSize: [17, 17],

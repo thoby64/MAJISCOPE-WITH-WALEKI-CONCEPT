@@ -3,6 +3,7 @@ export interface InfrastructureIconPath {
   strokeWidth?: number
   strokeLinecap?: "round" | "butt"
   strokeLinejoin?: "round" | "miter"
+  fill?: "currentColor" | "none"
 }
 
 export interface InfrastructureIconDef {
@@ -47,6 +48,7 @@ export const INFRASTRUCTURE_ICONS: Record<string, InfrastructureIconDef> = {
         d: "M10.5 3.8c2.8 3.1 4.2 5.3 4.2 7.3a4.2 4.2 0 1 1-8.4 0c0-2 1.4-4.2 4.2-7.3Z",
         strokeWidth: 1.8,
         strokeLinejoin: "round",
+        fill: "currentColor",
       },
     ],
   },
@@ -81,7 +83,7 @@ export function infrastructureIconPathsHtml(assetType?: string | null): string {
     .paths.map((path) => {
       const attributes = [
         `d="${path.d}"`,
-        'fill="none"',
+        `fill="${path.fill ?? "none"}"`,
         'stroke="currentColor"',
         `stroke-width="${path.strokeWidth ?? 1.8}"`,
       ]

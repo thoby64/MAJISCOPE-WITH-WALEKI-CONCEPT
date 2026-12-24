@@ -22,6 +22,7 @@ export function InfrastructureIcon({ assetType, className, style }: Infrastructu
         <path
           key={index}
           d={path.d}
+          fill={path.fill ?? "none"}
           strokeWidth={path.strokeWidth ?? 1.8}
           strokeLinecap={path.strokeLinecap}
           strokeLinejoin={path.strokeLinejoin}
