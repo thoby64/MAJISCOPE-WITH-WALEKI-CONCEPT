@@ -11,7 +11,6 @@ import { toast } from "sonner"
 import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react"
 import Image from "next/image"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { BrandWordmark } from "@/components/shared/brand-wordmark"
 
 // Background images for the slideshow - using local images
 const BACKGROUND_IMAGES = [
@@ -155,22 +154,20 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-md px-6 py-12">
         {/* Logo and Brand */}
         <div className="mb-10 flex flex-col items-center text-center">
-          {/* Original Logo */}
-          <div className="relative mb-6">
-            <div className="absolute inset-0 animate-ping rounded-full bg-[#62d4c4]/20" style={{ animationDuration: "3s" }} />
-            <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-3xl bg-white/10 shadow-2xl shadow-[#168d88]/30 backdrop-blur-sm">
+          <div className="relative mb-3">
+            <div className="absolute inset-0 animate-ping rounded-3xl bg-[#62d4c4]/15" style={{ animationDuration: "3s" }} />
+            <div className="relative flex h-36 w-36 items-center justify-center overflow-hidden rounded-3xl bg-white/10 shadow-2xl shadow-[#168d88]/30 backdrop-blur-sm sm:h-40 sm:w-40">
               <Image
-                src="/majiscope.png?v=2"
-                alt="MajiScope Logo"
-                width={112}
-                height={112}
-                className="object-contain rounded-3xl"
+                src="/majiscope.png"
+                alt="MajiScope"
+                width={176}
+                height={176}
+                className="h-32 w-32 object-contain drop-shadow-2xl sm:h-36 sm:w-36"
+                unoptimized
                 priority
               />
             </div>
           </div>
-
-          <BrandWordmark size="xl" theme="dark" centered originalFont className="mb-2" />
 
           {/* Rotating Slogan - styled as an elegant quotation */}
           <blockquote
