@@ -11,6 +11,7 @@ export interface WebUiPreferences {
 
 const STORAGE_KEY = "majiscope_web_ui_preferences_v1"
 const CHANGE_EVENT = "majiscope:web-ui-preferences-changed"
+const DASHBOARD_SUMMARY_SESSION_KEY = "majiscope_dashboard_summary_login_session_v1"
 
 export const DEFAULT_WEB_UI_PREFERENCES: WebUiPreferences = {
   showHeaderStats: true,
@@ -118,5 +119,27 @@ export function subscribeToWebUiPreferences(onChange: () => void): () => void {
   return () => {
     window.removeEventListener("storage", handleStorage)
     window.removeEventListener(CHANGE_EVENT, onChange)
+  }
+}
+
+/** Returns true once per authenticated session, so wide-map Summary can open on login. */
+export function shouldOpenDashboardSummaryForSession(userId: string): boolean {
+  if (typeof window === "undefined") return false
+
+  try {
+    if (window.sessionStorage.getItem(DASHBOARD_SUMMARY_SESSION_KEY) === userId) return false
+    window.sessionStorage.setItem(DASHBOARD_SUMMARY_SESSION_KEY, userId)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function resetDashboardSummarySession(): void {
+  if (typeof window === "undefined") return
+  try {
+    window.sessionStorage.removeItem(DASHBOARD_SUMMARY_SESSION_KEY)
+  } catch {
+    // Session storage can be unavailable in restricted browser contexts.
   }
 }

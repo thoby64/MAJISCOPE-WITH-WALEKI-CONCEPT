@@ -431,8 +431,9 @@ function FitMapToData({
         maxZoom: 15,
         animate: false,
       })
-      if (zoomOffset > 0) {
-        map.setZoom(Math.min(map.getZoom() + zoomOffset, 15), { animate: false })
+      const viewportZoomOffset = window.innerWidth > 1300 ? zoomOffset : 0
+      if (viewportZoomOffset > 0) {
+        map.setZoom(Math.min(map.getZoom() + viewportZoomOffset, 15), { animate: false })
       }
     }
     frame = window.requestAnimationFrame(fitWhenSized)
@@ -981,6 +982,7 @@ export function OperationsMap({
         <MapContainer
           center={mapCenter}
           zoom={preferInitialBounds && initialBounds ? 7 : 13}
+          zoomSnap={isCommandCenter ? 0.5 : 1}
           className={cn("w-full", isCommandCenter && "majiscope-map--command-center")}
           style={{
             height: isCommandCenter ? "100%" : "min(72vh, 760px)",
@@ -995,7 +997,7 @@ export function OperationsMap({
             bounds={fitBounds}
             fitKey={boundsFitKey}
             padding={preferInitialBounds && initialBounds ? NATIONAL_FIT_PADDING : DEFAULT_FIT_PADDING}
-            zoomOffset={0}
+            zoomOffset={preferInitialBounds && initialBounds ? 0.5 : 0}
           />
           <TileLayer
             key={basemap}

@@ -6758,6 +6758,58 @@ html[data-tone] .dashboard-sample-topbar button.topbar-notification-trigger:hove
   }
 }
 
+/* Report detail surfaces follow the selected Colour display instead of the
+   fixed gray shades used by the page's base styles. */
+html[data-tone][data-dashboard-content-theme="active"] .report-detail-page {
+  color: hsl(var(--dashboard-tone-ink));
+}
+
+html[data-tone][data-dashboard-content-theme="active"] :is(.report-detail-hero, .report-detail-panel) {
+  border-color: hsl(var(--dashboard-tone-border)) !important;
+  background-color: hsl(var(--dashboard-tone-panel)) !important;
+  background-image: none !important;
+  color: hsl(var(--dashboard-tone-ink)) !important;
+}
+
+html[data-tone][data-dashboard-content-theme="active"] :is(
+  .report-detail-fact-item,
+  .report-detail-note,
+  .report-detail-media-section,
+  .report-detail-media-tile,
+  .report-detail-empty
+) {
+  border-color: hsl(var(--dashboard-tone-border) / 0.72) !important;
+  background-color: hsl(var(--dashboard-tone-input) / 0.72) !important;
+  background-image: none !important;
+  color: hsl(var(--dashboard-tone-ink)) !important;
+}
+
+html[data-tone][data-dashboard-content-theme="active"] :is(
+  .report-detail-title,
+  .report-detail-section-heading h2,
+  .report-detail-fact-item strong,
+  .report-detail-note p,
+  .report-detail-media-tile .space-y-2 p:first-child
+) {
+  color: hsl(var(--dashboard-tone-ink)) !important;
+}
+
+html[data-tone][data-dashboard-content-theme="active"] :is(
+  .report-detail-eyebrow,
+  .report-detail-eyebrow span,
+  .report-detail-section-heading p,
+  .report-detail-fact-item span,
+  .report-detail-note h3,
+  .report-detail-media-tile .space-y-2 p:last-child
+) {
+  color: hsl(var(--dashboard-tone-muted)) !important;
+}
+
+html[data-tone][data-dashboard-content-theme="active"] .report-detail-media-tile:hover {
+  border-color: hsl(var(--dashboard-tone-border)) !important;
+  background-color: hsl(var(--dashboard-tone-hover)) !important;
+}
+
 @media (max-width: 520px) {
   .dashboard-command-center .dashboard-map-geography {
     min-width: 0;

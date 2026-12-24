@@ -8,6 +8,7 @@ import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { apiClient } from "@/lib/api-client"
 import CONFIG from "@/lib/config"
+import { resetDashboardSummarySession } from "@/lib/user-preferences"
 
 export interface CurrentUser {
   id: string
@@ -66,6 +67,7 @@ export const useAuthStore = create<AuthState>()(
           }
 
           // Store JWT token in localStorage
+          resetDashboardSummarySession()
           localStorage.setItem(
             CONFIG.storage.tokenKey,
             response.data.access_token
@@ -117,6 +119,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        resetDashboardSummarySession()
         set({
           currentUser: null,
           isAuthenticated: false,

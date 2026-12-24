@@ -46,7 +46,11 @@ import {
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { PALETTE } from "@/lib/palette"
-import { loadWebUiPreferences, saveWebUiPreferences } from "@/lib/user-preferences"
+import {
+  loadWebUiPreferences,
+  saveWebUiPreferences,
+  shouldOpenDashboardSummaryForSession,
+} from "@/lib/user-preferences"
 import {
   computeLeakKpis,
   computeLeakageTypeDistribution,
@@ -342,8 +346,14 @@ export function OperationsDashboard() {
   const [mapViewCenter, setMapViewCenter] = useState<[number, number] | null>(null)
 
   useEffect(() => {
-    setSummaryOpen(loadWebUiPreferences().dashboardSummaryOpen)
-  }, [])
+    const openForNewWideMapSession = currentUser
+      ? window.matchMedia("(min-width: 1301px)").matches &&
+        shouldOpenDashboardSummaryForSession(currentUser.id)
+      : false
+    const nextOpen = openForNewWideMapSession || loadWebUiPreferences().dashboardSummaryOpen
+    setSummaryOpen(nextOpen)
+    if (openForNewWideMapSession) saveWebUiPreferences({ dashboardSummaryOpen: true })
+  }, [currentUser?.id])
 
   const toggleSummary = useCallback(() => {
     const next = !summaryOpen
