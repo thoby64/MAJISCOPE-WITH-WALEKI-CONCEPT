@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useAuthStore } from "@/store/auth-store"
+import { BrandWordmark } from "@/components/shared/brand-wordmark"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -151,28 +152,30 @@ export default function LoginPage() {
       />
 
       {/* Main Content */}
-      <div className="relative z-10 w-full max-w-md px-6 py-12">
+      <div className="relative z-10 w-full max-w-md px-6 py-5 sm:py-7">
         {/* Logo and Brand */}
-        <div className="mb-10 flex flex-col items-center text-center">
+        <div className="mb-2 flex flex-col items-center text-center">
           <div className="relative mb-3">
             <div className="absolute inset-0 animate-ping rounded-3xl bg-[#62d4c4]/15" style={{ animationDuration: "3s" }} />
-            <div className="relative flex h-36 w-36 items-center justify-center overflow-hidden rounded-3xl bg-white/10 shadow-2xl shadow-[#168d88]/30 backdrop-blur-sm sm:h-40 sm:w-40">
+            <div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl bg-white/10 shadow-2xl shadow-[#168d88]/30 backdrop-blur-sm sm:h-32 sm:w-32">
               <Image
                 src="/majiscope.png"
                 alt="MajiScope"
                 width={176}
                 height={176}
-                className="h-32 w-32 object-contain drop-shadow-2xl sm:h-36 sm:w-36"
+                className="h-24 w-24 object-contain drop-shadow-2xl sm:h-28 sm:w-28"
                 unoptimized
                 priority
               />
             </div>
           </div>
 
+          <BrandWordmark size="xl" theme="dark" centered originalFont className="mb-2" />
+
           {/* Rotating Slogan - styled as an elegant quotation */}
           <blockquote
             key={currentImageIndex}
-            className="mt-5 animate-fade-in max-w-sm text-center font-serif"
+            className="mt-2 animate-fade-in max-w-sm text-center font-serif"
           >
             <span aria-hidden="true" className="mr-1.5 text-2xl leading-none text-[#7fb2ee]">&ldquo;</span>
             <span className="font-bold italic tracking-wide">
@@ -290,7 +293,7 @@ export default function LoginPage() {
         </div>
 
         {/* Footer */}
-        <div className="mt-8 text-center">
+        <div className="mt-4 text-center">
           <p className="font-serif text-xs text-white/40">
             <span className="text-white/30">MajiScope</span>
             <span aria-hidden="true" className="mx-1.5 text-white/20">&middot;</span>
